@@ -1,21 +1,17 @@
 # quickzsh-svelte
 
-Upstream `quickzsh`, rewritten with Svelte 5 as the authoring language, on the **unchanged-wire-protocol
-quickzsh-svelte Swift host**. The hard half of upstream `quickzsh` — non-activating panels, the
+Upstream [quickzsh](https://github.com/1knth/quickzsh), rewritten with Svelte 5 as the authoring language. Write native macOS status bars, notch islands, and desktop widgets in Svelte files. Save a file and your screen updates immediately.
+
+The hard half of upstream `quickzsh` — non-activating panels, the
 retained Core Animation node tree with WindowServer springs, the flex solver,
 OS monitors, CLI/service — is UI-framework-agnostic. Only the authoring
 runtime that produces the node tree changes: upstream components/hook
 authoring is replaced by Svelte `.svelte` / `.svelte.ts` components compiled
-against a custom renderer host (`experimental.customRenderer`, following the
-`gpuix-fractalsvelte` precedent), pinned to one vendored Svelte build.
+against a custom renderer host (`experimental.customRenderer`), pinned to one vendored Svelte build.
 
 Docs: [Getting Started](docs/GETTING_STARTED.md) ·
 [Widgets](docs/WIDGETS.md) · [Reference](docs/REFERENCE.md) ·
 [Notch island](docs/NOTCH_ISLAND.md) · [Architecture](docs/ARCHITECTURE.md)
-
-Scope/evaluation doc this fork was built from:
-`~/.pine/agents/svelter/workspace/quickzsh-svelte-scope.md` (not part of this
-repo). Upstream, read-only reference: `/Users/amrit/projectguppy/quickzsh-main`.
 
 ## Authoring surface
 
@@ -57,7 +53,7 @@ repo). Upstream, read-only reference: `/Users/amrit/projectguppy/quickzsh-main`.
 | `Package.swift` | Package/product `quickzsh-svelte`; Swift target/module `QuickZshSvelte`, sources at `Sources/QuickZshSvelte/`. |
 | `docs/`, `assets/` | Docs rewritten for the Svelte port; icon renamed to `assets/QuickZshSvelte.icns`. |
 | `scripts/` | Verbatim upstream mostly; the copied executable is `quickzsh-svelte` (see below). |
-| `vendor/svelte-5.57.2-def99c4.tgz` | The one pinned Svelte build, copied from `gpuix-fractalsvelte/vendor/`. SHA-256 `a986c7a350885e33b84d53b5441661cf9c86267e4de78f475b134b84fc112c27`. The registry build may lack `experimental.customRenderer`; never float this. |
+| `vendor/svelte-5.57.2-def99c4.tgz` | The one pinned Svelte build. SHA-256. The registry build may lack `experimental.customRenderer`; never float this. |
 | `runtime/` | The Svelte runtime: `host/` (custom renderer), `primitives/`, `hooks/` (`.svelte.ts` runes factories), `components/` (Kit + Themes picker, `registries.ts` for control/hotkey/menu-bar/themes), `parts/`, `builder.ts`, `widgets.svelte` + `widgets.ts`, `windows.ts`, `wm/`, `styles/global.css`, `runner.ts` (NDJSON stdio + hot reload). |
 | `runtime/protocol.ts` | The contract: `UINode` node types and `NodeStyle` fields exactly as upstream. Copied in shape unchanged. |
 | `examples/` | `shell.svelte`, `custom-shell.svelte`, `hello.svelte`, `widgets/welcome.svelte`, `themes/{float,home,taskbar,workspace-dock}.svelte`. |
@@ -86,24 +82,6 @@ Same commit/patch/subscribe/event/system NDJSON schema as upstream
 microtask as `patch` messages. Bun plugin compiles `.svelte` with
 `experimental.customRenderer` and `.svelte.ts` via `compileModule`, ONE
 pinned Svelte build (the vendored tarball).
-
-CLI/config paths and Swift-internal identity strings are **renamed**
-(config dir `~/.config/quickzsh-svelte/`, state dir
-`~/Library/Application Support/quickzsh-svelte/`, runtime dir
-`~/.local/share/quickzsh-svelte/runtime`, log
-`~/Library/Logs/quickzsh-svelte.log`, LaunchAgent `com.quickzsh-svelte.agent`,
-bundle id `com.quickzsh-svelte.app`, app `QuickZshSvelte.app`, socket/lock
-`quickzsh-svelte-<uid>.sock` / `.lock`): `QUICKZSH_SVELTE_CONFIG`,
-`QUICKZSH_SVELTE_BUN`, `QUICKZSH_SVELTE_RUNTIME`, `QUICKZSH_SVELTE_SIGN_IDENTITY`,
-and the `quickzsh-svelte …` command surface (`start`, `stop`, `theme`, `edit`,
-`ctl`, `doctor`, `service`, …). The app/product binary is `quickzsh-svelte`.
-
-**Clean break:** the old `QUICKZSH_*` environment variables and the old
-`quickzsh` config dir, LaunchAgent label, bundle id and socket/log names are
-**no longer read or used** — there is no legacy fallback for branding (the
-legacy `shell.tsx` *entry-file* fallback below is a file-format matter and
-stays). An old upstream install is not migrated or touched; it coexists
-separately under its own name and paths.
 
 The one Swift change (Fix 1) is the scaffold/default-entry surface:
 `init` copies `examples/shell.svelte` + `examples/widgets/welcome.svelte`
@@ -195,9 +173,3 @@ Details in the files named; the verification record is
    identity `QuickZshSvelte Local Signing`, and the `QUICKZSH_SVELTE_*` env
    vars are the new names. Old upstream names are no longer read; an old
    upstream install coexists separately (see Swift host contract above).
-
-## Upstream references
-
-- Source fork (read-only): `/Users/amrit/projectguppy/quickzsh-main`
-- Custom-renderer precedent: `/Users/amrit/projectguppy/gpuix-fractalsvelte/src/{renderer.ts,plugin.ts,compile.ts,html.d.ts,style.ts}`
-- Scope doc: `~/.pine/agents/svelter/workspace/quickzsh-svelte-scope.md`
