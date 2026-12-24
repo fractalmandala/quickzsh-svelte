@@ -8,7 +8,7 @@ build/
 *.app/
 *.dmg
 
-# JS dependencies and tool caches (vendored svelte tarball in vendor/ is source, keep it)
+# JS dependencies and tool caches
 node_modules/
 *.tsbuildinfo
 

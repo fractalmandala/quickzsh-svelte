@@ -1,7 +1,7 @@
 /**
  * Run with:
  *   bun test --preload ./runtime/hooks/hooks-preload.ts runtime/hooks/hooks.test.ts
- * (the preload compiles `.svelte.ts` runes via the pinned vendored svelte.)
+ * (the preload compiles `.svelte.ts` runes via the pinned registry svelte.)
  */
 import { describe, expect, test } from "bun:test";
 import "./hooks-preload.ts"; // correct .svelte.ts loader FIRST (float.test.ts precedent)

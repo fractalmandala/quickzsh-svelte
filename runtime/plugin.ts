@@ -53,8 +53,8 @@ function pick(target: ExportTarget | undefined, accepted: Set<string>): string |
 
 /**
  * `Bun.build` resolves `svelte` from the importer, and in a consumer's project
- * that can be a registry build, so this pins it to the vendored copy bundled
- * here, under the build's own conditions:
+ * that can be a different registry build, so this pins it to the copy bundled
+ * here (registry svelte@5.63.0), under the build's own conditions:
  * `build.onResolve({filter: /^svelte(\/|$)/ }, resolve_svelte(conditions))`.
  */
 export function resolve_svelte(conditions: string[]) {
@@ -71,7 +71,7 @@ export function resolve_svelte(conditions: string[]) {
 }
 
 /** Conditions under which svelte's client entries are picked, in any order. */
-const CLIENT_CONDITIONS = ["custom-renderer", "browser", "import", "default"] as const;
+const CLIENT_CONDITIONS = ["svelte-custom-renderer", "custom-renderer", "browser", "import", "default"] as const;
 
 /**
  * Svelte is bundled inside this package, but a runtime `onResolve` never sees
@@ -109,7 +109,7 @@ function pin_svelte(build: PluginBuilder) {
   // Runtime (non-build) imports DO reach onResolve: pin every svelte
   // specifier to the same client file, so compiled components'
   // `svelte/internal/flags/custom-renderer` and friends never land on the
-  // server entries when the process lacks `--conditions=custom-renderer`.
+  // server entries when the process lacks `--conditions=svelte-custom-renderer`.
   const resolve = resolve_svelte([...CLIENT_CONDITIONS]);
   build.onResolve({ filter: /^svelte(\/|$)/ }, (args) => resolve(args));
 }

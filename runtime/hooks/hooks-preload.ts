@@ -1,7 +1,7 @@
 /**
  * Test-only Bun preload (`bun test --preload ./runtime/hooks/hooks-preload.ts …`):
  * compiles `.svelte.ts` runes modules with `compileModule` from the pinned
- * vendored svelte build, stripping types through Bun's transpiler first
+ * registry svelte@5.63.0 build, stripping types through Bun's transpiler first
  * (same approach as gpuix-fractalsvelte's plugin `load_module`).
  */
 import { readFileSync } from "node:fs";

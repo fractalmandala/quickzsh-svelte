@@ -7,7 +7,7 @@ retained Core Animation node tree with WindowServer springs, the flex solver,
 OS monitors, CLI/service — is UI-framework-agnostic. Only the authoring
 runtime that produces the node tree changes: upstream components/hook
 authoring is replaced by Svelte `.svelte` / `.svelte.ts` components compiled
-against a custom renderer host (`experimental.customRenderer`), pinned to one vendored Svelte build.
+against a custom renderer host (`experimental.customRenderer`), pinned to registry Svelte 5.63.0 (custom renderers shipped in the registry build from 5.59).
 
 Docs: [Getting Started](docs/GETTING_STARTED.md) ·
 [Widgets](docs/WIDGETS.md) · [Reference](docs/REFERENCE.md) ·
@@ -53,7 +53,6 @@ Docs: [Getting Started](docs/GETTING_STARTED.md) ·
 | `Package.swift` | Package/product `quickzsh-svelte`; Swift target/module `QuickZshSvelte`, sources at `Sources/QuickZshSvelte/`. |
 | `docs/`, `assets/` | Docs rewritten for the Svelte port; icon renamed to `assets/QuickZshSvelte.icns`. |
 | `scripts/` | Verbatim upstream mostly; the copied executable is `quickzsh-svelte` (see below). |
-| `vendor/svelte-5.57.2-def99c4.tgz` | The one pinned Svelte build. SHA-256. The registry build may lack `experimental.customRenderer`; never float this. |
 | `runtime/` | The Svelte runtime: `host/` (custom renderer), `primitives/`, `hooks/` (`.svelte.ts` runes factories), `components/` (Kit + Themes picker, `registries.ts` for control/hotkey/menu-bar/themes), `parts/`, `builder.ts`, `widgets.svelte` + `widgets.ts`, `windows.ts`, `wm/`, `styles/global.css`, `runner.ts` (NDJSON stdio + hot reload). |
 | `runtime/protocol.ts` | The contract: `UINode` node types and `NodeStyle` fields exactly as upstream. Copied in shape unchanged. |
 | `examples/` | `shell.svelte`, `custom-shell.svelte`, `hello.svelte`, `widgets/welcome.svelte`, `themes/{float,home,taskbar,workspace-dock}.svelte`. |
@@ -81,7 +80,7 @@ Same commit/patch/subscribe/event/system NDJSON schema as upstream
 (`runtime/protocol.ts` is the contract). Events by id; patches flushed per
 microtask as `patch` messages. Bun plugin compiles `.svelte` with
 `experimental.customRenderer` and `.svelte.ts` via `compileModule`, ONE
-pinned Svelte build (the vendored tarball).
+pinned Svelte build (registry `svelte@5.63.0`, exact pin in `package.json`).
 
 The one Swift change (Fix 1) is the scaffold/default-entry surface:
 `init` copies `examples/shell.svelte` + `examples/widgets/welcome.svelte`
@@ -103,7 +102,7 @@ swift build                                  # or: swift build -c release
 swift package describe                       # manifest sanity check
 
 # JS runtime
-bun install                                  # installs file:./vendor/svelte-5.57.2-def99c4.tgz
+bun install                                  # installs registry svelte@5.63.0 (pinned in package.json)
 bun test                                     # root script: bun test runtime/
 bun run check                                # tsc --noEmit
 bunx svelte-check                            # Svelte component check

@@ -2,7 +2,7 @@
 
 Date: 2026-12-25 (Asia/Calcutta). Upstream read-only reference:
 `/Users/amrit/projectguppy/quickzsh-main`. Ours:
-`/Users/amrit/projectguppy/quickzsh-svelte`. Headless only (no computer /
+`/Users/amrit/fractaldesign/packages/quickzsh-svelte`. Headless only (no computer /
 browser_show used). Originally rewritten in Task V so every claim matched
 the outputs pasted below; Task Z (this update) reran every check after
 Fixes 1–3 landed (Tasks W/X/Y), moved those three gaps to
@@ -591,7 +591,7 @@ WIDGETS_EXIT:0
 $ HOME=/tmp/qz-ag/smoke/home QUICKZSH_SVELTE_CONFIG=/tmp/qz-ag/smoke/config/shell.svelte $BIN doctor
 [ok]   macOS 27.0.1
 [ok]   bun: /Users/amrit/.bun/bin/bun
-[ok]   runtime: /Users/amrit/projectguppy/quickzsh-svelte/runtime
+[ok]   runtime: /Users/amrit/fractaldesign/packages/quickzsh-svelte/runtime
 [warn] cli symlink not found at /Users/amrit/.local/bin/quickzsh-svelte — run ./scripts/install.sh
 [ok]   config: /tmp/qz-ag/smoke/config/shell.svelte
 [warn] daemon is not running — run: quickzsh-svelte start (or inspect: quickzsh-svelte logs)

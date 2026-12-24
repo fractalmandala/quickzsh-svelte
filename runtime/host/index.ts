@@ -61,7 +61,7 @@ import { TreeConverter, type EventHandlerFn } from "./tree";
 
 // `mount`/`unmount`/`flushSync` come from svelte's client entry resolved
 // explicitly (see `resolveSvelteEntryUrl` in renderer.ts): the bare `svelte`
-// specifier lands on the server entry without `--conditions=custom-renderer`.
+// specifier lands on the server entry without `--conditions=svelte-custom-renderer`.
 const { flushSync, mount: svelteMount, unmount: svelteUnmount } = (await import(
   resolveSvelteEntryUrl(".")
 )) as any;

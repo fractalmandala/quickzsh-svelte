@@ -30,12 +30,12 @@ export const CSS_BRIDGE_MODULE =
   process.env.QUICKZSH_SVELTE_CSS_BRIDGE || join(RUNTIME_DIR, "css-bridge.ts");
 
 /**
- * The registry's svelte may lack the custom-renderer API; this package pins
- * the vendored 5.57.2 build (see `vendor/`) which has it. The loaders check
- * for the API itself rather than the version number.
+ * Custom renderers ship in registry svelte from 5.59 onwards; this package
+ * pins svelte@5.63.0 exactly. The loaders check for the API itself rather
+ * than the version number.
  */
 export const WRONG_SVELTE =
-  "[quickzsh-svelte] svelte resolved to a build without the custom-renderer API. Use the vendored svelte pinned in quickzsh-svelte/vendor/ (svelte@5.57.2) — remove svelte from your own dependencies and reinstall.";
+  "[quickzsh-svelte] svelte resolved to a build without the custom-renderer API. Use the registry svelte pinned in this package (svelte@5.63.0, custom renderers are in svelte>=5.59) — remove svelte from your own dependencies and reinstall.";
 
 /** The only nodes that carry a module specifier; a string that merely looks like one does not. */
 const SPECIFIER_NODES = new Set([
@@ -98,6 +98,9 @@ export function compile_svelte(path: string, query?: string): string {
       runes: true,
       modernAst: true,
       experimental: { customRenderer: RENDERER_MODULE, async: true },
+      // `{@const}` deprecation is new in svelte 5.63; migrating those tags is
+      // a separate pass (svelte.config.js filters it for svelte-check too).
+      warningFilter: (warning) => warning.code !== "const_tag_deprecated",
     });
     for (const warning of out.warnings) {
       console.warn(`[quickzsh-svelte] ${path}: ${warning.message}`);

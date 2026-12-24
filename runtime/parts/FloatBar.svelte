@@ -44,7 +44,7 @@
   // The compiler forbids the literal `svelte/internal/client` specifier in
   // authored code, but its own generated imports use exactly that module.
   // This relative path resolves to the same pinned file (node_modules/
-  // svelte, the vendored 5.57.2 build), so there is one runtime instance.
+  // svelte@5.63.0), so there is one runtime instance.
   // @ts-expect-error -- internal client build ships no .d.ts for this deep path; the relative import above is deliberate (see comment).
   import * as client from "../../node_modules/svelte/src/internal/client/index.js";
 
@@ -113,7 +113,7 @@
   ]);
 
   export function FloatPreview(anchor: any, props: any) {
-    const popRenderer = client.push_renderer(hostRenderer);
+    const previousRenderer = client.push_renderer(hostRenderer);
     client.push(props, true);
     const readColors = (): FloatColors => {
       const c = props?.colors;
@@ -161,7 +161,7 @@
     });
 
     client.append(anchor, stack);
-    popRenderer();
+    client.pop_renderer(previousRenderer);
     client.pop();
   }
 </script>

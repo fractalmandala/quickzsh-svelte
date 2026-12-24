@@ -9,7 +9,7 @@
     "check": "bunx tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "svelte": "file:./vendor/svelte-5.57.2-def99c4.tgz"
+    "svelte": "5.63.0"
   },
   "devDependencies": {
     "bun-types": "^1.5.0",

@@ -15,11 +15,11 @@ import { pathToFileURL } from "node:url";
 
 /**
  * Resolve a svelte entry (`"."`, `"./renderer"`, …) to its client file,
- * honouring the `custom-renderer` export condition explicitly. The bare
- * specifiers only resolve client-side when the process was started with
- * `--conditions=custom-renderer` (gpuix's bin does); under a plain
+ * honouring the `svelte-custom-renderer` export condition explicitly. The
+ * bare specifiers only resolve client-side when the process was started
+ * with `--conditions=svelte-custom-renderer`; under a plain
  * `bun test` they land on the server entry, whose `createRenderer` throws.
- * Resolving through the vendored package's own `exports` map makes the host
+ * Resolving through the pinned package's own `exports` map makes the host
  * work regardless of how the process was launched, and the absolute file
  * URL keeps module identity with the copies compiled components import.
  */
@@ -27,7 +27,7 @@ export function resolveSvelteEntryUrl(subpath: "." | "./renderer"): string {
   const manifestPath = createRequire(import.meta.url).resolve("svelte/package.json");
   const dir = dirname(manifestPath);
   const exportsMap = JSON.parse(readFileSync(manifestPath, "utf8")).exports as Record<string, any>;
-  const accepted = new Set(["custom-renderer", "browser", "import", "default"]);
+  const accepted = new Set(["svelte-custom-renderer", "custom-renderer", "browser", "import", "default"]);
   const pick = (target: any): string | undefined => {
     if (typeof target === "string") return target;
     if (!target || typeof target !== "object") return undefined;
@@ -41,14 +41,14 @@ export function resolveSvelteEntryUrl(subpath: "." | "./renderer"): string {
   const target = pick(exportsMap[subpath]);
   if (!target) {
     throw new Error(
-      `[quickzsh-svelte] svelte's "${subpath}" export has no client/custom-renderer entry — pin the vendored svelte@5.57.2 build (see ../compile.ts WRONG_SVELTE).`,
+      `[quickzsh-svelte] svelte's "${subpath}" export has no client/custom-renderer entry — use the registry svelte pinned here (5.63.0; see ../compile.ts WRONG_SVELTE).`,
     );
   }
   return pathToFileURL(join(dir, target.replace(/^\.\//, ""))).href;
 }
 
 // Typed via svelte's own renderer entry (type-only): the runtime object
-// is the vendored custom-renderer build resolved above, but its
+// is the pinned custom-renderer build resolved above, but its
 // createRenderer<Nodes> signature is what types the callbacks below.
 const { createRenderer } = (await import(resolveSvelteEntryUrl("./renderer"))) as typeof import("svelte/renderer");
 
@@ -192,12 +192,12 @@ const isEventPropValue = (key: string, value: any): boolean =>
 export const renderer = createRenderer<Nodes>({
   createFragment: () => makeNode("fragment", "", ""),
   createElement: (name) => makeNode("element", name.toLowerCase(), ""),
-  createTextNode: (data) => makeNode("text", "", data ?? ""),
+  createText: (data) => makeNode("text", "", data ?? ""),
   createComment: (data) => makeNode("comment", "", data ?? ""),
 
-  nodeType: (n) => n.kind,
+  getNodeType: (n) => n.kind,
 
-  getNodeValue: (n) => (n.kind === "text" || n.kind === "comment" ? n.data : null),
+  getText: (n) => (n.kind === "text" || n.kind === "comment" ? n.data : null),
 
   getAttribute: (el, name) => {
     const value = el.attrs[name];
