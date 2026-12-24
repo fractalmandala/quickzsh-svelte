@@ -16,6 +16,18 @@ export { createWindows, type Windows, type WindowsSnapshot } from "./windows.sve
 export { createTaskbarApps, type TaskbarApps, type TaskbarAppsOptions } from "./taskbarApps.svelte.ts";
 export { createReservedBottom, type ReservedBottom } from "./reservedBottom.svelte.ts";
 export {
+  createServerWatch,
+  SYSTEM_COMMS,
+  type Health,
+  type HogRow,
+  type ServerRow,
+  type ServerRunner,
+  type ServerWatch,
+  type ServerWatchOptions,
+  type ServerWatchState,
+  type SystemInfo,
+} from "./serverWatch.svelte.ts";
+export {
   cachedTopic,
   resolveTransport,
   subscribeTopic,

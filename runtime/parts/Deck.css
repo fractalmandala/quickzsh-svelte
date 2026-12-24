@@ -1,0 +1,5 @@
+/* Deck: no component-specific rules in v1.
+   Faithful to the FloatBar pattern: everything is styled through style
+   props (health colours, text sizes, the Kit bar) and this sibling exists
+   so a future rule has exactly one home, registered on import via
+   css-bridge registerStyles (imported by Deck.svelte). */

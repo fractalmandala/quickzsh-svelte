@@ -134,6 +134,7 @@ export { default as Taskbar } from "./Taskbar.svelte";
 export { default as WorkspaceDock } from "./WorkspaceDock.svelte";
 export { default as ControlCenter } from "./ControlCenter.svelte";
 export { default as Welcome } from "./Welcome.svelte";
+export { default as Deck } from "./Deck.svelte";
 
 export { default as NotchIsland } from "./NotchIsland.svelte";
 export const MusicTab: any = notchModule.MusicTab;
