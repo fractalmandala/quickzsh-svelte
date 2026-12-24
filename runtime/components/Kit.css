@@ -1,0 +1,8 @@
+/* Kit: no Kit-owned selectors in v1.
+   Upstream Kit.tsx carried no stylesheet of its own: the `pill`, `card`,
+   `badge`, `card-title` and `card-subtitle` classes resolve against the
+   user sheet / theme css through the curated compiler, exactly as today.
+   The host converter (runtime/host/tree.ts) applies those rules to the
+   rendered surface/row/text nodes with real ancestors, so nothing needs
+   to live here. This sibling exists so a future Kit rule has exactly one
+   home, registered on import via css-bridge registerStyles. */

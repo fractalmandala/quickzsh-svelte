@@ -1,0 +1,33 @@
+/* Themes picker — verbatim PICKER_CSS from quickzsh-main
+   runtime/components/Themes.tsx (upstream applied it via setBaseCss;
+   here it is the Themes.svelte sibling sheet, registered on import).
+   Cascade position is preserved: registered sheets compile before the
+   user sheet and theme css, so user/theme rules still win. */
+#themes {
+  background: #16181cf0;
+  border-color: #ffffff24;
+  border-width: 1px;
+  border-radius: 24px;
+  blur: hud;
+  shadow: true;
+}
+#themes .card {
+  background: #1e2128;
+  border-color: #ffffff14;
+  border-width: 1px;
+  border-radius: 10px;
+}
+#themes .ring {
+  border-color: #f2f4f8;
+  border-width: 2px;
+  border-radius: 15px;
+}
+#themes .name {
+  color: #f2f4f8;
+}
+#themes .summary {
+  color: #9aa3b2;
+}
+#themes .check {
+  color: var(--accent, #f2f4f8);
+}

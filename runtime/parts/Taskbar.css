@@ -1,0 +1,6 @@
+/* Taskbar: no component-specific rules.
+   Faithful to quickzsh-main/runtime/parts/Taskbar.tsx, which styles
+   everything through style props (NodeStyle) and adds no classes of its
+   own. This sibling exists so a future rule has exactly one home,
+   registered on import via css-bridge registerStyles (imported by
+   Taskbar.svelte), matching the HomeBar/FloatBar pattern. */

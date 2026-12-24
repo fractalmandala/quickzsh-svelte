@@ -1,0 +1,9 @@
+/* quickzsh-svelte global stylesheet — the ONE sheet for classes used across
+   components (owner decision 3).
+   Classes used by >= 2 primitive components in v1: NONE.
+   The primitives in runtime/primitives/ add no classes of their own
+   (faithful to quickzsh-main primitives.ts, which forwarded class/className
+   untouched), so there is nothing cross-component to put here yet. A class
+   earns a place in this file only when a second component uses it; until
+   then this sheet intentionally contains no selectors. Component-specific
+   rules live in the sibling <Name>.css next to each <Name>.svelte. */

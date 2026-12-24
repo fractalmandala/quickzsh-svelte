@@ -1,0 +1,24 @@
+# SwiftPM build output
+.build/
+.swiftpm/
+Package.resolved
+
+# Bundled app / DMG output (scripts/build-app.sh, scripts/dmg.sh)
+build/
+*.app/
+*.dmg
+
+# JS dependencies and tool caches (vendored svelte tarball in vendor/ is source, keep it)
+node_modules/
+*.tsbuildinfo
+
+# Local env / secrets (never commit; .env.example template is fine)
+.env
+.env.*
+!.env.example
+
+# OS / editor noise
+.DS_Store
+*.xcuserstate
+.vscode/
+.idea/

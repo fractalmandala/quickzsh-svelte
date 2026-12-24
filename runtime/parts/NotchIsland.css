@@ -1,0 +1,6 @@
+/* NotchIsland: no component-specific rules.
+   Faithful to quickzsh-main/runtime/parts/NotchIsland.tsx, which styles
+   everything through style props (NodeStyle on Surface/Box/Row/…) and adds
+   no classes of its own. This sibling exists so a future rule has exactly
+   one home, registered on import via css-bridge registerStyles (imported
+   by NotchIsland.svelte), matching the primitives'/FloatBar's pattern. */

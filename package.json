@@ -1,0 +1,19 @@
+{
+  "name": "quickzsh-svelte",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "bun test runtime/",
+    "check": "bunx tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "svelte": "file:./vendor/svelte-5.57.2-def99c4.tgz"
+  },
+  "devDependencies": {
+    "bun-types": "^1.5.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,6 @@
+/* Icon: no component-specific rules in v1.
+   Primitives add no classes of their own (faithful to quickzsh-main
+   primitives.ts, which forwards class/className untouched); styling
+   comes from the host sheet / runtime/styles/global.css. This sibling
+   exists so a future rule has exactly one home, registered on import
+   via css-bridge registerStyles. */
