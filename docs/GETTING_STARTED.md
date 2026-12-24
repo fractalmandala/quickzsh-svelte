@@ -167,12 +167,12 @@ prop; forward it to the hooks and parts that need it. Create
 
 ```svelte
 <script lang="ts">
-  import { Icon, Row, Spacer, Surface, Text } from "../../runtime/index.ts";
-  import { createBattery } from "../../runtime/hooks/battery.svelte.ts";
-  import { createClock } from "../../runtime/hooks/clock.svelte.ts";
-  import { createFrontApp } from "../../runtime/hooks/frontApp.svelte.ts";
-  import { createReservedBottom } from "../../runtime/hooks/reservedBottom.svelte.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { Icon, Row, Spacer, Surface, Text } from "quickzsh-svelte";
+  import { createBattery } from "quickzsh-svelte/hooks/battery.svelte.ts";
+  import { createClock } from "quickzsh-svelte/hooks/clock.svelte.ts";
+  import { createFrontApp } from "quickzsh-svelte/hooks/frontApp.svelte.ts";
+  import { createReservedBottom } from "quickzsh-svelte/hooks/reservedBottom.svelte.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
 
@@ -205,9 +205,8 @@ prop; forward it to the hooks and parts that need it. Create
 </Surface>
 ```
 
-(adjust the relative import paths to wherever your config folder sits
-relative to the runtime — in this repo, `examples/themes/` imports from
-`../../runtime/…`.)
+(imports use bare `quickzsh-svelte` specifiers, which the runtime plugin
+resolves into its own `runtime/` folder — they work from any config folder.)
 
 Then wire it into `<Themes>` in your shell entry. Unlike upstream, this
 runtime does **not** auto-discover a `themes/` folder — you pass the list:
@@ -240,8 +239,8 @@ To start from a finished bar and change its size or colors:
 
 ```svelte
 <script lang="ts">
-  import { Taskbar } from "../../runtime/parts/index.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { Taskbar } from "quickzsh-svelte/parts/index.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
 </script>
@@ -331,10 +330,10 @@ scaffolds a starter `.svelte` widget there; or start from `examples/hello.svelte
 
 ```svelte
 <script lang="ts">
-  import { Icon, Pill } from "../../runtime/components/index.ts";
-  import { createBattery } from "../../runtime/hooks/battery.svelte.ts";
-  import { createClock } from "../../runtime/hooks/clock.svelte.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { Icon, Pill } from "quickzsh-svelte/components/index.ts";
+  import { createBattery } from "quickzsh-svelte/hooks/battery.svelte.ts";
+  import { createClock } from "quickzsh-svelte/hooks/clock.svelte.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
   const clock = createClock();

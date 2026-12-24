@@ -23,7 +23,7 @@
   when none is supplied (the runner always supplies the real one).
 -->
 <script module lang="ts">
-  import { HomePreview } from "../../runtime/parts/ThemePreviews.svelte";
+  import { HomePreview } from "quickzsh-svelte/parts/ThemePreviews.svelte";
 
   const colors = {
     bar: "#22383a",
@@ -44,10 +44,10 @@
 </script>
 
 <script lang="ts">
-  import HomeBar from "../../runtime/parts/HomeBar.svelte";
-  import NotchIsland, { MusicTab, OffTab, TimerTab, WeatherTab } from "../../runtime/parts/NotchIsland.svelte";
-  import { createScreen } from "../../runtime/hooks/screen.svelte.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import HomeBar from "quickzsh-svelte/parts/HomeBar.svelte";
+  import NotchIsland, { MusicTab, OffTab, TimerTab, WeatherTab } from "quickzsh-svelte/parts/NotchIsland.svelte";
+  import { createScreen } from "quickzsh-svelte/hooks/screen.svelte.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined, ...rest }: { transport?: SystemTransport; [key: string]: any } = $props();
 

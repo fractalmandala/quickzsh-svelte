@@ -16,7 +16,7 @@
   entry component, and the runes hooks FloatBar creates need it.
 -->
 <script module lang="ts">
-  import { FloatPreview } from "../../runtime/parts/FloatBar.svelte";
+  import { FloatPreview } from "quickzsh-svelte/parts/FloatBar.svelte";
 
   const colors = {
     bar: "#111318eb",
@@ -38,8 +38,8 @@
 </script>
 
 <script lang="ts">
-  import FloatBar from "../../runtime/parts/FloatBar.svelte";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import FloatBar from "quickzsh-svelte/parts/FloatBar.svelte";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined, ...rest }: { transport?: SystemTransport; [key: string]: any } = $props();
 </script>

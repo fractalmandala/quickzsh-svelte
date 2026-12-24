@@ -9,7 +9,9 @@
  */
 
 import { plugin, type OnLoadArgs, type OnLoadResult, type PluginBuilder } from "bun";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { compile_css, compile_module, compile_svelte, WRONG_SVELTE } from "./compile";
 
 export { RENDERER_MODULE, CSS_BRIDGE_MODULE } from "./compile";
@@ -114,12 +116,57 @@ function pin_svelte(build: PluginBuilder) {
   build.onResolve({ filter: /^svelte(\/|$)/ }, (args) => resolve(args));
 }
 
+/** Directory of this file (`runtime/`); the root bare specifiers resolve into. Same derivation as compile.ts's RUNTIME_DIR. */
+const RUNTIME_DIR = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Resolve the bare `quickzsh-svelte` specifier (and subpaths) to a file in
+ * this package's `runtime/` dir, so user files copied outside the repo
+ * (e.g. `~/.config/quickzsh-svelte/`) can import the runtime as
+ * `quickzsh-svelte`, `quickzsh-svelte/primitives/Text.svelte`,
+ * `quickzsh-svelte/hooks/transport.ts`, `quickzsh-svelte/wm`, … with no
+ * node_modules install. Extension resolution, in order: the exact file,
+ * `+.ts`, `+.svelte`, `+.svelte.ts`, `+/index.ts`, `+/index.svelte`.
+ */
+export function resolve_quickzsh_svelte(path: string): string | undefined {
+  const bare = path.replace(/\?.*$/, "");
+  const sub = bare === "quickzsh-svelte" ? "" : bare.slice("quickzsh-svelte/".length);
+  if (!sub) return join(RUNTIME_DIR, "index.ts");
+  const base = resolve(join(RUNTIME_DIR, sub));
+  if (base !== RUNTIME_DIR && !base.startsWith(RUNTIME_DIR + sep)) return undefined;
+  const candidates = [base, `${base}.ts`, `${base}.svelte`, `${base}.svelte.ts`, join(base, "index.ts"), join(base, "index.svelte")];
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return undefined;
+}
+
 /** Register the plugin with Bun. Safe to call once per process. */
 export function quickzshSveltePlugin() {
   return plugin({
     name: "quickzsh-svelte",
     setup(build) {
       pin_svelte(build);
+      // Bare `quickzsh-svelte` imports (user config files outside this repo)
+      // resolve into runtime/ above. Registered for runtime imports alike:
+      // a runtime onResolve does see bare specifiers from compiled user
+      // components (the svelte pinning relies on the same fact) — but only
+      // ones carrying a file extension; extensionless subpaths never reach
+      // it on this Bun, which is why the shipped examples always spell the
+      // extension out. The extension candidates in resolve_quickzsh_svelte
+      // still serve Bun.build, where onResolve sees every specifier.
+      build.onResolve({ filter: /^quickzsh-svelte(\/|$)/ }, (args) => {
+        const path = resolve_quickzsh_svelte(args.path);
+        return path ? { path } : undefined;
+      });
+      // The exact specifier never reaches onResolve (Bun resolves a bare
+      // package name via node_modules first — the same reason pin_svelte
+      // uses virtual modules), so the barrel is one too: a re-export of
+      // this runtime's index.ts by absolute path.
+      build.module("quickzsh-svelte", () => ({
+        contents: `export * from ${JSON.stringify(join(RUNTIME_DIR, "index.ts"))};`,
+        loader: "js",
+      }));
       build.onLoad({ filter: /\.svelte\.[jt]s(\?.*)?$/ }, load_module);
       build.onLoad({ filter: /\.svelte(\?.*)?$/ }, load_svelte);
       build.onLoad({ filter: /\.css(\?.*)?$/ }, load_css);

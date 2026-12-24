@@ -8,7 +8,12 @@
     "noEmit": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
-    "types": ["bun-types"]
+    "types": ["bun-types"],
+    "baseUrl": ".",
+    "paths": {
+      "quickzsh-svelte": ["./runtime/index.ts"],
+      "quickzsh-svelte/*": ["./runtime/*"]
+    }
   },
   "svelteOptions": { "namespace": "quickzshSvelteHTML" },
   "include": [

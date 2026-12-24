@@ -5,7 +5,7 @@
   Widgets auto-load by the runner from widgets/*.svelte.
 -->
 <script lang="ts">
-  import Deck from "../../runtime/parts/Deck.svelte";
+  import Deck from "quickzsh-svelte/parts/Deck.svelte";
 </script>
 
 <Deck />

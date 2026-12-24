@@ -9,7 +9,7 @@
   the seconds text rolls over.
 -->
 <script>
-  import { createClock, Icon, Row, Text } from "../runtime/index.ts";
+  import { createClock, Icon, Row, Text } from "quickzsh-svelte";
 
   let { clockIntervalMs = 1000 } = $props();
   // Getter + subscribe-time resolution: upstream useInterval re-runs on [intervalMs], so a clockIntervalMs change re-subscribes at the new interval via the $effect below.

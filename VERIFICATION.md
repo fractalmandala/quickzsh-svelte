@@ -811,6 +811,92 @@ are the real per-pid values, e.g. dual-stack ControlCenter :5000/:7000 merged.)
 
 Deck landed in commit `29bade6` (Add Deck serverWatch widget); this §9 verification record is committed/pushed by Task AK on top.
 
+
+## 10. Tasks AL/AM/AN — bare `quickzsh-svelte` imports everywhere + live config boot (2026-12-25)
+
+The `init`-copied config could not load: starter files imported the runtime
+via repo-relative paths (`../runtime/…`, `../../runtime/…`) that do not
+resolve from `~/.config/quickzsh-svelte/`. Fixed end to end:
+
+- **Task AL** (`runtime/plugin.ts`): `onResolve` for `/^quickzsh-svelte(\/|$)/`
+  mapping the bare specifier and subpaths into this repo's `runtime/` dir
+  (exact, `+.ts`, `+.svelte`, `+.svelte.ts`, `+/index.ts`, `+/index.svelte`);
+  `examples/**/*.svelte` rewritten to bare imports; repo `tsconfig.json`
+  `paths` for `quickzsh-svelte` + `quickzsh-svelte/*`; runner test boots
+  verbatim `examples/` copies from a temp dir outside the repo.
+- **Task AM** (`Sources/QuickZshSvelte/main.swift`): scaffolded-string audit —
+  `--ts` template `useClock` → `createClock`; init fallback shell absolute
+  runtime path → `quickzsh-svelte/widgets.svelte`; generated `tsconfig.json`
+  gains the `quickzsh-svelte/*` wildcard, drops the nonexistent
+  `jsx-runtime` paths, adds `allowImportingTsExtensions`.
+- **Task AN** (this section): live config + docs + commit.
+  - Safety backup first: `cp -r ~/.config/quickzsh-svelte
+    /tmp/qzs-live-backup-20261225-052429` (all 9 files).
+  - Import rewrites ONLY in `shell.svelte`, `themes/{float,home,taskbar,
+    workspace-dock}.svelte`, `widgets/{welcome,deck}.svelte`:
+    `../runtime/index.ts` → `quickzsh-svelte`, `../runtime/widgets.svelte` →
+    `quickzsh-svelte/widgets.svelte`, `../../runtime/X` →
+    `quickzsh-svelte/X`, and deck's absolute
+    `/Users/amrit/fractaldesign/packages/quickzsh-svelte/runtime/parts/Deck.svelte`
+    → `quickzsh-svelte/parts/Deck.svelte`. `./hello.svelte` stayed relative;
+    the file was missing from the live config, so `examples/hello.svelte`
+    was copied in. Live `tsconfig.json` paths repointed from the deleted
+    `projectguppy/quickzsh-svelte` tree to this repo's `runtime/` (wildcard
+    added, nonexistent `jsx-runtime` entries dropped — same shape as the
+    Task AM generated template). No other live content touched: post-rewrite
+    `diff -r` against `examples/` shows only the pre-existing comment wording
+    in `themes/workspace-dock.svelte`, live `style.css`/`tsconfig.json`, and
+    examples-only `custom-shell.svelte`.
+  - Docs: every `../../runtime/…` import specifier in `docs/*.md` snippets
+    rewritten to its bare form (GETTING_STARTED 12, WIDGETS 13, NOTCH_ISLAND
+    6, REFERENCE 2 specifiers), plus the two sentences that described those
+    old relative paths (GETTING_STARTED theme note, REFERENCE intro).
+    `grep -rn '\.\./\.\./runtime' README.md docs/` → clean. Repo-layout
+    prose (`runtime/parts/…` describing this repo) left as is.
+
+### 10.1 Gates (rerun by Task AN, verbatim tails)
+
+```
+175 pass / 0 fail / 1369 expect() calls — Ran 175 tests across 18 files. [bun test runtime/]
+tsc exit=0                                             [bunx tsc --noEmit -p tsconfig.json]
+svelte-check found 0 errors and 0 warnings
+Build complete! (0.20 sec)                             [swift build]
+```
+
+(161 → 175 tests: the bare-import config-dir and plugin cases from Task AL.)
+
+### 10.2 Live boot proof (Task AN)
+
+Headless: the real runner subprocess (`bun run runtime/runner.ts <entry>`,
+`QUICKZSH_SVELTE_WATCH=0`) with fake stdio pipes, harness `/tmp/qzs-live-boot.mjs`
+— same shape as `runtime/runner.test.ts`'s subprocess harness. No Swift host,
+no screen takeover. Per entry: first `commit` must arrive with no
+`Cannot find module` anywhere.
+
+```
+=== live shell (hello + widgets): surfaces=deck,welcome,shell
+  [shell] texts: 05:25:16 AM | Hello from Svelte | Deck — 0 listening · …
+  [welcome] texts: Welcome to QuickZshSvelte | …
+  RESULT: BOOT OK
+=== live theme float:        surfaces=float-bar        texts: Desktop | 0% | 0.0G | 100% | Fri Dec 25 | 5:25 AM   BOOT OK
+=== live theme home:         surfaces=home-bar         texts: Desktop | 100% | Fri Dec 25 | 5:25 AM               BOOT OK
+=== live theme taskbar:      surfaces=taskbar          texts: 100% | 5:25 AM | Fri Dec 25                        BOOT OK
+=== live theme workspace-dock: surfaces=workspace-dock texts: (empty root — dock only)                          BOOT OK
+OVERALL: ALL BOOT OK
+```
+
+Contrast — the pre-rewrite backup booted the same way fails exactly as
+reported originally (kept as the before-evidence):
+
+```
+{"type":"log","level":"warn","message":"Widget 'welcome.svelte' failed to load: error: Cannot find module '../../runtime/parts/Welcome.svelte' …"}
+{"type":"log","message":"Reload of 'shell.svelte' failed: error: Cannot find module '../runtime/index.ts' …"}
+```
+
+Note: the live daemon was not restarted by this task (headless subprocess
+proof only); the running app picks the rewritten config up on its next
+reload/restart (`quickzsh-svelte reload`).
+
 ## References consulted
 
 - Task AG read/run: this document (esp. §6 branding item, §4.1 smoke
@@ -849,3 +935,12 @@ Deck landed in commit `29bade6` (Add Deck serverWatch widget); this §9 verifica
 - **Not consulted:** upstream `Sources/` file contents beyond the
   `diff -rq` identity check, upstream `docs/*` prose (Task U owned the
   rewrite), `quickzsh-main/CHANGELOG.md`/`CONTRIBUTING.md`, wiki pages.
+- Task AN read/run: `git diff` of the AL/AM working tree; `diff -r` live
+  config vs `examples/`; live import grep; `Sources/QuickZshSvelte/main.swift`
+  `runInit` tsconfig + `RuntimeBridge.resolveRuntimeDir`;
+  `runtime/runner.test.ts` subprocess + config-dir harnesses (boot harness
+  modelled on them); reran `bun test runtime/`, `bunx tsc --noEmit`,
+  `bunx svelte-check`, `swift build`; live-entry boots (§10.2) of the
+  rewritten config and, for contrast, of the pre-rewrite backup.
+  Not consulted: Task AL/AM internals beyond their diffs and the §10
+  summary above; Swift host/UI code beyond `resolveRuntimeDir`.

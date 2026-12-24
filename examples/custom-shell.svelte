@@ -14,7 +14,7 @@
                            the upstream snapshot fields.
     useState(expanded)  -> $state(false); useState(count) -> $state(0)
     useControl("notch", …) / useControl("counter", …)
-                        -> registerControl from ../runtime/registries.ts
+                        -> registerControl from quickzsh-svelte/registries.ts
                            inside $effect (the NotchIsland/Themes pattern:
                            latest-handler registration with cleanup). The
                            handlers read the $state variables at dispatch
@@ -39,23 +39,23 @@
   colour tokens upstream, passed through unchanged.
 -->
 <script lang="ts">
-  import Box from "../runtime/primitives/Box.svelte";
-  import Button from "../runtime/primitives/Button.svelte";
-  import Column from "../runtime/primitives/Column.svelte";
-  import Icon from "../runtime/primitives/Icon.svelte";
-  import Row from "../runtime/primitives/Row.svelte";
-  import Shell from "../runtime/primitives/Shell.svelte";
-  import Spacer from "../runtime/primitives/Spacer.svelte";
-  import Surface from "../runtime/primitives/Surface.svelte";
-  import Text from "../runtime/primitives/Text.svelte";
-  import { createAudio } from "../runtime/hooks/audio.svelte.ts";
-  import { createBattery } from "../runtime/hooks/battery.svelte.ts";
-  import { createClock } from "../runtime/hooks/clock.svelte.ts";
-  import { createDisk } from "../runtime/hooks/disk.svelte.ts";
-  import { createNetwork } from "../runtime/hooks/network.svelte.ts";
-  import { createScreen } from "../runtime/hooks/screen.svelte.ts";
-  import type { SystemTransport } from "../runtime/hooks/transport.ts";
-  import { registerControl } from "../runtime/registries.ts";
+  import Box from "quickzsh-svelte/primitives/Box.svelte";
+  import Button from "quickzsh-svelte/primitives/Button.svelte";
+  import Column from "quickzsh-svelte/primitives/Column.svelte";
+  import Icon from "quickzsh-svelte/primitives/Icon.svelte";
+  import Row from "quickzsh-svelte/primitives/Row.svelte";
+  import Shell from "quickzsh-svelte/primitives/Shell.svelte";
+  import Spacer from "quickzsh-svelte/primitives/Spacer.svelte";
+  import Surface from "quickzsh-svelte/primitives/Surface.svelte";
+  import Text from "quickzsh-svelte/primitives/Text.svelte";
+  import { createAudio } from "quickzsh-svelte/hooks/audio.svelte.ts";
+  import { createBattery } from "quickzsh-svelte/hooks/battery.svelte.ts";
+  import { createClock } from "quickzsh-svelte/hooks/clock.svelte.ts";
+  import { createDisk } from "quickzsh-svelte/hooks/disk.svelte.ts";
+  import { createNetwork } from "quickzsh-svelte/hooks/network.svelte.ts";
+  import { createScreen } from "quickzsh-svelte/hooks/screen.svelte.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
+  import { registerControl } from "quickzsh-svelte/registries.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
 

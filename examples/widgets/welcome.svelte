@@ -14,7 +14,7 @@
 </script>
 
 <script lang="ts">
-  import Welcome from "../../runtime/parts/Welcome.svelte";
+  import Welcome from "quickzsh-svelte/parts/Welcome.svelte";
 
   const file: string =
     (import.meta as any).path ?? decodeURIComponent(new URL(import.meta.url).pathname);

@@ -9,9 +9,9 @@ widget files and subfolder files are not auto-loaded; put logic in a
 ```svelte
 <!-- widgets/hello.svelte -->
 <script lang="ts">
-  import { Icon, Pill, Text } from "../../runtime/index.ts";
-  import { createClock } from "../../runtime/hooks/clock.svelte.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { Icon, Pill, Text } from "quickzsh-svelte";
+  import { createClock } from "quickzsh-svelte/hooks/clock.svelte.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
   const clock = createClock();
@@ -130,10 +130,10 @@ takes the `transport` prop; `subscribe()` returns the `$effect` cleanup
 
 ```svelte
 <script lang="ts">
-  import { Card, Ring, Row } from "../../runtime/components/index.ts";
-  import { createBattery } from "../../runtime/hooks/battery.svelte.ts";
-  import { createSystemStats } from "../../runtime/hooks/systemStats.svelte.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { Card, Ring, Row } from "quickzsh-svelte/components/index.ts";
+  import { createBattery } from "quickzsh-svelte/hooks/battery.svelte.ts";
+  import { createSystemStats } from "quickzsh-svelte/hooks/systemStats.svelte.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport }: { transport?: SystemTransport } = $props();
   const stats = createSystemStats(transport);
@@ -178,9 +178,9 @@ Widgets never steal keyboard focus from the active app. They respond to pointer 
 
 ```svelte
 <script lang="ts">
-  import { Button, Pill } from "../../runtime/index.ts";
-  import { registerControl } from "../../runtime/registries.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { Button, Pill } from "quickzsh-svelte";
+  import { registerControl } from "quickzsh-svelte/registries.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
   let count = $state(0);
@@ -256,7 +256,7 @@ from these protocol props, exactly as upstream.
 
 ```svelte
 <script lang="ts">
-  import { Line, Overlay, Path, Ring } from "../../runtime/index.ts";
+  import { Line, Overlay, Path, Ring } from "quickzsh-svelte";
 </script>
 
 <Overlay>
@@ -276,8 +276,8 @@ cannot instantiate Svelte components — it returns trees, and handler
 functions come back as path-based ids in a map beside the tree:
 
 ```ts
-import { icon, pill } from "../../runtime/builder.ts";
-import { createClock } from "../../runtime/hooks/clock.svelte.ts";
+import { icon, pill } from "quickzsh-svelte/builder.ts";
+import { createClock } from "quickzsh-svelte/hooks/clock.svelte.ts";
 
 const clock = createClock();
 const tree = pill(icon("sparkles").color("#34d399")).at("top-right").buildTree();

@@ -6,7 +6,7 @@
   as upstream and as ./float.svelte (the established example-theme
   pattern):
   - `available`: upstream `getWindowManager("ring")?.isAvailable()` —
-    here the same call against runtime/wm/index.ts's registry (seeded
+    here the same call against quickzsh-svelte/wm/index.ts's registry (seeded
     with the ring connector), evaluated at import time exactly as
     upstream's module-level const.
   - `summary`: the picker subtitle string, unchanged.
@@ -21,8 +21,8 @@
   forwarded to WorkspaceDock untouched.
 -->
 <script module lang="ts">
-  import { WorkspaceDockPreview } from "../../runtime/parts/ThemePreviews.svelte";
-  import { getWindowManager } from "../../runtime/wm/index.ts";
+  import { WorkspaceDockPreview } from "quickzsh-svelte/parts/ThemePreviews.svelte";
+  import { getWindowManager } from "quickzsh-svelte/wm/index.ts";
 
   const colors = {
     bar: "#1c1f24f2",
@@ -42,8 +42,8 @@
 </script>
 
 <script lang="ts">
-  import WorkspaceDock from "../../runtime/parts/WorkspaceDock.svelte";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import WorkspaceDock from "quickzsh-svelte/parts/WorkspaceDock.svelte";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined, ...rest }: { transport?: SystemTransport; [key: string]: any } = $props();
 </script>

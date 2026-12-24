@@ -3,8 +3,9 @@
 Unless noted otherwise, sizes are in points, angles are in degrees, and durations/delays are in seconds. New to quickzsh-svelte? Start with [Getting Started](GETTING_STARTED.md) or [Widgets](WIDGETS.md).
 
 Authoring surface in this repo: `.svelte` components + `.svelte.ts` runes
-factories. Imports below name the in-repo paths (`runtime/…`); relative to a
-config folder next to the runtime those are the paths `examples/` uses.
+factories. Imports below use bare `quickzsh-svelte` specifiers (subpaths
+map into the in-repo `runtime/…` paths) — the forms `examples/` and a
+copied config folder both use.
 The Swift host, CLI commands (`quickzsh-svelte …`), config paths
 (`~/.config/quickzsh-svelte/`), protocol and CSS engine follow upstream, with
 branding renamed — clean break: old `QUICKZSH_*` env vars and the old
@@ -173,8 +174,8 @@ pattern: create the factory with the `transport` prop, pass its
 
 ```svelte
 <script lang="ts">
-  import { createBattery } from "../../runtime/hooks/battery.svelte.ts";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { createBattery } from "quickzsh-svelte/hooks/battery.svelte.ts";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport }: { transport?: SystemTransport } = $props();
   const battery = createBattery(transport);

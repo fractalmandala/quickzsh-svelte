@@ -114,13 +114,14 @@ func runInit(_ dirArg: String?) -> Int32 {
         "jsxImportSource": "quickzsh-svelte",
         "strict": true,
         "noEmit": true,
+        "skipLibCheck": true,
+        "allowImportingTsExtensions": true,
         "paths": {
           "quickzsh-svelte": ["\(runtimeDir)/index.ts"],
-          "quickzsh-svelte/jsx-runtime": ["\(runtimeDir)/jsx-runtime.ts"],
-          "quickzsh-svelte/jsx-dev-runtime": ["\(runtimeDir)/jsx-runtime.ts"],
           "quickzsh-svelte/components": ["\(runtimeDir)/components/index.ts"],
           "quickzsh-svelte/parts": ["\(runtimeDir)/parts/index.ts"],
-          "quickzsh-svelte/wm": ["\(runtimeDir)/wm/index.ts"]
+          "quickzsh-svelte/wm": ["\(runtimeDir)/wm/index.ts"],
+          "quickzsh-svelte/*": ["\(runtimeDir)/*"]
         }
       }
     }
@@ -139,7 +140,7 @@ func runInit(_ dirArg: String?) -> Int32 {
     let fallbackStarter = """
     <script>
       import { Shell } from "quickzsh-svelte";
-      import Widgets from "\(runtimeDir)/widgets.svelte";
+      import Widgets from "quickzsh-svelte/widgets.svelte";
     </script>
 
     <Shell>
@@ -266,10 +267,12 @@ func runNewWidget(_ subArgs: [String]) -> Int32 {
         """
     } else if fluentTS {
         source = """
-        import { pill, icon, useClock } from "quickzsh-svelte";
+        import { pill, icon, createClock } from "quickzsh-svelte";
+
+        const clock = createClock();
 
         export default () =>
-          pill(icon("sparkles").color("#34d399"), useClock().time).at("top-right");
+          pill(icon("sparkles").color("#34d399"), clock.time).at("top-right");
         """
     } else {
         source = """

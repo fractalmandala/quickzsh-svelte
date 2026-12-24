@@ -10,8 +10,8 @@
   and Widgets untouched.
 -->
 <script>
-  import { Column, Shell } from "../runtime/index.ts";
-  import Widgets from "../runtime/widgets.svelte";
+  import { Column, Shell } from "quickzsh-svelte";
+  import Widgets from "quickzsh-svelte/widgets.svelte";
   import Hello from "./hello.svelte";
 
   let { themes = undefined, ...rest } = $props();

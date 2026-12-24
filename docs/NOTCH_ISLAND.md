@@ -44,8 +44,8 @@ between a tab and the island:
     OffTab,
     TimerTab,
     WeatherTab,
-  } from "../../runtime/parts/NotchIsland.svelte";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  } from "quickzsh-svelte/parts/NotchIsland.svelte";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
 </script>
@@ -151,10 +151,10 @@ Pass `<NotchTab>` inside `<NotchIsland>`. Tab content is passed as snippets
 
 ```svelte
 <script lang="ts">
-  import { Text } from "../../runtime/index.ts";
-  import { createSystemStats } from "../../runtime/hooks/systemStats.svelte.ts";
-  import { NotchTab } from "../../runtime/parts/NotchIsland.svelte";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import { Text } from "quickzsh-svelte";
+  import { createSystemStats } from "quickzsh-svelte/hooks/systemStats.svelte.ts";
+  import { NotchTab } from "quickzsh-svelte/parts/NotchIsland.svelte";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined }: { transport?: SystemTransport } = $props();
   const stats = createSystemStats(transport);

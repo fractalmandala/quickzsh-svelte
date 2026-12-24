@@ -9,8 +9,9 @@
  *      (remount) with the edited text.
  *
  * The copy lives in a temp dir so the save-edit cannot dirty the repo's
- * example; its `../runtime/index.ts` import is rewritten to the absolute
- * barrel path, everything else is byte-identical to examples/hello.svelte.
+ * example; it is byte-identical to examples/hello.svelte — its bare
+ * `quickzsh-svelte` import resolves through the plugin's onResolve (see
+ * the config-dir test at the bottom of this file).
  *
  * Task K additionally drives the in-process runner (`startRunner`) with a
  * probe entry that registers a control + a hotkey in the neutral
@@ -31,7 +32,6 @@ import type { RuntimeMessage, UINode } from "./protocol.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const runnerPath = join(here, "runner.ts");
-const barrelPath = join(here, "index.ts");
 
 const TIME_RE = /^\d{1,2}:\d{2}:\d{2}\s[AP]M$/;
 
@@ -64,10 +64,7 @@ async function waitFor(predicate: () => boolean, what: string, timeoutMs = 15000
 
 beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), "qz-runner-test-"));
-  const source = readFileSync(join(root, "examples", "hello.svelte"), "utf8").replace(
-    "../runtime/index.ts",
-    barrelPath,
-  );
+  const source = readFileSync(join(root, "examples", "hello.svelte"), "utf8");
   const entry = join(dir, "hello.svelte");
   writeFileSync(entry, source);
 
@@ -285,13 +282,11 @@ describe("runner widget loading (Task S)", () => {
       `<script>import Text from ${JSON.stringify(textPath)};</script><Text>widget loaded</Text>`,
     );
     // The real shipped welcome widget (examples/widgets/welcome.svelte,
-    // import rewritten to the absolute Welcome.svelte path): proves the
-    // actual welcome widget loads through the shell. Its file prop is its
-    // own copied path via import.meta.path, as in production.
-    const welcomeSource = readFileSync(join(root, "examples", "widgets", "welcome.svelte"), "utf8").replace(
-      "../../runtime/parts/Welcome.svelte",
-      join(here, "parts", "Welcome.svelte"),
-    );
+    // copied verbatim; its bare `quickzsh-svelte/parts/Welcome.svelte`
+    // import resolves through the plugin): proves the actual welcome
+    // widget loads through the shell. Its file prop is its own copied
+    // path via import.meta.path, as in production.
+    const welcomeSource = readFileSync(join(root, "examples", "widgets", "welcome.svelte"), "utf8");
     writeFileSync(join(widgetsDir, "welcome.svelte"), welcomeSource);
     // Compile error at load: must become a WidgetProblem, not crash the runner.
     writeFileSync(join(widgetsDir, "broken.svelte"), "<script>const x = ;</script><Text>never</Text>");
@@ -327,6 +322,79 @@ describe("runner widget loading (Task S)", () => {
       const welcome = surfaces.find((s) => s.id === "welcome");
       expect(welcome).toBeDefined();
       expect(treeTexts(welcome!.root)).toContain("Welcome to QuickZshSvelte");
+    } finally {
+      runner?.stop();
+      setWidgets([]);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20000);
+});
+
+describe("runner from a config dir outside the repo (bare imports)", () => {
+  test("verbatim copies of examples/ boot from a temp dir outside the repo", async () => {
+    // Mirrors `quickzsh-svelte init`: examples/ copied verbatim into a
+    // config dir that is NOT under this repo, so no relative import could
+    // reach runtime/. Every runtime import is the bare `quickzsh-svelte`
+    // specifier (barrel, widgets.svelte subpath, parts/Welcome.svelte);
+    // the extra widget also proves explicit-extension subpaths. (Bun's
+    // runtime onResolve never sees extensionless bare subpaths — verified
+    // by probe — so shipped examples always carry the extension.)
+    const dir = mkdtempSync(join(tmpdir(), "qz-config-dir-test-"));
+    const examplesDir = join(root, "examples");
+    writeFileSync(join(dir, "shell.svelte"), readFileSync(join(examplesDir, "shell.svelte"), "utf8"));
+    writeFileSync(join(dir, "hello.svelte"), readFileSync(join(examplesDir, "hello.svelte"), "utf8"));
+    const widgetsDir = join(dir, "widgets");
+    mkdirSync(widgetsDir, { recursive: true });
+    writeFileSync(
+      join(widgetsDir, "welcome.svelte"),
+      readFileSync(join(examplesDir, "widgets", "welcome.svelte"), "utf8"),
+    );
+    writeFileSync(
+      join(widgetsDir, "extra.svelte"),
+      [
+        "<script>",
+        'import Text from "quickzsh-svelte/primitives/Text.svelte";',
+        'import { getWindowManager } from "quickzsh-svelte/wm/index.ts";',
+        "void getWindowManager;",
+        "</script>",
+        "<Text>bare subpaths resolve</Text>",
+      ].join("\n"),
+    );
+
+    const { startRunner } = await import("./runner.ts");
+    const { getWidgets, setWidgets } = await import("./widgets.ts");
+    const sent: RuntimeMessage[] = [];
+    let runner: Awaited<ReturnType<typeof startRunner>> | undefined;
+    try {
+      runner = await startRunner({
+        entry: join(dir, "shell.svelte"),
+        watch: false,
+        send: (m) => sent.push(m),
+        surfaceId: "shell",
+      });
+
+      expect(getWidgets().map((w) => w.name)).toEqual(["extra", "welcome"]);
+      expect(getWidgets().every((w) => !w.problem)).toBe(true);
+      expect(
+        sent.some((m) => m.type === "log" && (m as any).message.includes("failed to load")),
+      ).toBe(false);
+
+      await Bun.sleep(50); // let any trailing flush land, then union surfaces by id
+      const byId = new Map<string, any>();
+      for (const m of sent) {
+        if (m.type !== "commit") continue;
+        for (const s of m.surfaces) byId.set(s.id, s);
+      }
+      const surfaces = [...byId.values()];
+      const shell = surfaces.find((s) => s.id === "shell");
+      expect(shell).toBeDefined();
+      expect(treeTexts(shell!.root)).toContain("Hello from Svelte");
+      const welcome = surfaces.find((s) => s.id === "welcome");
+      expect(welcome).toBeDefined();
+      expect(treeTexts(welcome!.root)).toContain("Welcome to QuickZshSvelte");
+      const extra = surfaces.find((s) => s.id === "extra");
+      expect(extra).toBeDefined();
+      expect(treeTexts(extra!.root)).toContain("bare subpaths resolve");
     } finally {
       runner?.stop();
       setWidgets([]);

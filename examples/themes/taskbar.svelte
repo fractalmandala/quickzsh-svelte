@@ -15,7 +15,7 @@
   to the entry component, and the runes hooks Taskbar creates need it.
 -->
 <script module lang="ts">
-  import { TaskbarPreview } from "../../runtime/parts/ThemePreviews.svelte";
+  import { TaskbarPreview } from "quickzsh-svelte/parts/ThemePreviews.svelte";
 
   const colors = {
     bar: "#17181cf5",
@@ -33,8 +33,8 @@
 </script>
 
 <script lang="ts">
-  import Taskbar from "../../runtime/parts/Taskbar.svelte";
-  import type { SystemTransport } from "../../runtime/hooks/transport.ts";
+  import Taskbar from "quickzsh-svelte/parts/Taskbar.svelte";
+  import type { SystemTransport } from "quickzsh-svelte/hooks/transport.ts";
 
   let { transport = undefined, ...rest }: { transport?: SystemTransport; [key: string]: any } = $props();
 </script>
