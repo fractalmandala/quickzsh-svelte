@@ -688,6 +688,129 @@ new brand. No other code, script, or doc was touched by Task AG;
 svelte-check 0/0).
 
 
+## 9. Task AK — Deck widget verification + real-machine smoke (2026-12-25)
+
+Deck (Tasks AI/AJ, verified/committed by Task AK) is the server/activity
+tracker: `runtime/hooks/serverWatch.svelte.ts` (`createServerWatch`) +
+`runtime/parts/Deck.svelte` + thin `examples/widgets/deck.svelte` wrapper.
+No upstream counterpart — new part, auto-loaded by the runner from
+`widgets/*.svelte` like Welcome.
+
+### 9.1 Hook data sources (`createServerWatch`, default 3000 ms poll, refcounted `subscribe()`)
+
+All local, via the injected/default `ServerRunner` (guarded `Bun.spawn` argv,
+collects stdout; outside Bun with no injected runner → error state, last good
+snapshot kept):
+
+1. Listeners: `lsof -nP -iTCP -sTCP:LISTEN -F pcn` — grouped by pid, IPv4+IPv6
+   same port merged, distinct ports+binds collected.
+2. Process info/hogs: `ps -Aceo pid=,pcpu=,pmem=,etime=,comm=` — pid→cpu/mem/
+   etime/comm; hogs = top 5 by cpu (pid 0 excluded).
+3. cwd/project (your pids only, capped): `lsof -a -d cwd -F n -p <pids>` →
+   `project = basename(cwd)`; failures tolerated.
+4. External conns: `lsof -nP -iTCP -sTCP:ESTABLISHED -F pn` — per-pid count
+   where the remote is not loopback.
+5. Health probe: loopback rows only, `fetch http://127.0.0.1:<port>/` with
+   `AbortSignal.timeout(300ms)`, redirect manual — any response = `http`
+   (+status), throw = `silent`, ECONNREFUSED-class = `gone`. Wildcard binds
+   (`*:port`) are never probed (health `silent`, UI renders neutral `#8b8f99`).
+6. System: `uptime` (load 1/5/15 + uptime span), `pmset -g therm` —
+   `thermalWarning` iff a line contains “warning” other than the
+   “No thermal/performance warning” / “No CPU power” lines.
+
+`yours` = comm (lowercased) not in the documented `SYSTEM_COMMS` set
+(rapportd, ControlCenter, sharingd, identityservicesd, mDNSResponder, apsd,
+nsurlsessiond, bird, cloudd, …); sort = yours first (cpu desc), then system.
+
+### 9.2 Widget (`runtime/parts/Deck.svelte`, Kit card)
+
+Header (worst-health summary dot + `Deck — N listening · load X` + chevron
+toggle); collapsed strip (count, worst hog + %, load); YOUR SERVERS rows
+(health dot http `#34d399` / silent `#f5c542` / gone `#f87171`, wildcard binds
+neutral `#8b8f99`; comm semibold, mono `:ports`, dim truncated project,
+uptime, cpu when >0.1, `ext:` badge in warning colour) with Open (http rows
+only, `spawn open http://127.0.0.1:<port>/`), Copy (`pbcopy`, port on stdin
+Blob) and two-tap Kill (arms “Sure?” red, second click `spawn ["kill", pid]`)
+— all via guarded `globalThis.Bun?.spawn` (system.ts pattern); SYSTEM muted
+single row; HOGS top-3 with Kit `kind="bar"` scaled to max hog; footer
+load1/5/15 + uptime + thermal warning only when true + `updated HH:MM:SS`.
+Props `{intervalMs=3000, watch?, expanded=true}`; default watch is its own
+`createServerWatch({intervalMs})` (getter form), `$effect(() => watch.subscribe())`.
+
+### 9.3 Gates (Task AK rerun, verbatim tails)
+
+```
+$ bun test runtime/
+ 174 pass
+ 0 fail
+ 1360 expect() calls
+Ran 174 tests across 18 files. [8.61s]
+
+$ bunx tsc --noEmit
+(no output) EXIT:0
+
+$ bunx svelte-check
+svelte-check found 0 errors and 0 warnings
+
+$ swift build
+Building for debugging...
+[1 / 2] quickzsh-svelte-product
+Build complete! (0.37 sec)
+```
+
+174 tests = prior 161 + 13 Deck/serverWatch cases (serverWatch grouping /
+health / yours-system split / hogs / system parse / subscribe-cleanup /
+error-keeps-snapshot; Deck expanded/collapsed, two-tap kill, Open-only-on-
+http, pbcopy stdin) — all green, plain `bun test runtime/` (no preload flag
+needed at the suite level; the test files import the documented preload).
+
+### 9.4 Real-machine smoke (Task AK, headless, real default runner)
+
+Mounted `examples/widgets/deck.svelte`'s component (`runtime/parts/Deck.svelte`,
+no injected watch — its own `createServerWatch` with the real default runner
+i.e. this Mac's `lsof`/`ps`/`uptime`) through the real in-process host
+pipeline (`createHost` + flush, `bun /tmp/deck-smoke.ts`), waited one poll
+(6 s at a 1.5 s test interval), printed the emitted tree as text. Commits/
+patches: `commit patch patch patch patch`. Tree texts (verbatim, footer last):
+
+```
+Deck — 19 listening · load 3.73
+YOUR SERVERS
+python :8888 02:39:08 6.3% ext:2
+Pine :52109 04:23:11 2.2%
+Qoder :49206, :50258 04:35:42 0.4% ext:8
+node :7463 04:23:05 0.4% ext:3
+node :53712 doop 14:08 0.2%
+llama-server :54887 01:59:58
+llama-server :65071 02:31:24
+Raycast Backend :7265 04:53:02
+node :8799 amrit 03:20:18
+GitHub Desktop Helper (Renderer) :51895 23:39
+node :52449, :52450, :52452 workspace 20:33
+node :53728 engine 14:07
+node :53729 rta-ui 14:07
+node :53843, :53844, :53846 meru 13:20
+opencode :53954 amrit 12:46 ext:2
+node :56127 workspace 00:35
+node :56128 workspace 00:35
+SYSTEM
+ControlCenter :5000, :7000 · rapportd :49152, :59558, :59559
+HOGS
+Pine Helper (Renderer) 14.6% · coreaudiod 13.2% · Pine Helper 11.5%
+load 3.73 / 3.24 / 3.98
+4:54
+updated 05:10:44
+```
+
+Assertions met at runtime: ≥5 server rows (17 yours rows), llama-server +
+node + python rows present (plus Pine :52109, Qoder), system daemons muted
+in the SYSTEM row, load footer present (`load 3.73 / 3.24 / 3.98`). No fakes:
+`lsof`/`ps` ran against this Mac; pids/ports are today's live values and will
+vary. (Row text above is the flattened text-node order; ports/projects/uptimes
+are the real per-pid values, e.g. dual-stack ControlCenter :5000/:7000 merged.)
+
+Deck landed in commit `29bade6` (Add Deck serverWatch widget); this §9 verification record is committed/pushed by Task AK on top.
+
 ## References consulted
 
 - Task AG read/run: this document (esp. §6 branding item, §4.1 smoke
