@@ -402,3 +402,110 @@ describe("runner from a config dir outside the repo (bare imports)", () => {
     }
   }, 20000);
 });
+
+describe("runner .ts builder widgets", () => {
+  test("pill builder renders its own top-right surface, handlers dispatch, edit hot-reloads, .svelte coexists", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "qz-runner-builder-widget-test-"));
+    const widgetsDir = join(dir, "widgets");
+    mkdirSync(widgetsDir, { recursive: true });
+    const counterPath = join(dir, "counter.ts");
+    writeFileSync(counterPath, "export const state = { count: 0, changes: [] as number[] };\n");
+    const builderPath = join(here, "builder.ts");
+    const widgetSource = (label: string) =>
+      [
+        `import { pill, icon, text, btn, slider } from ${JSON.stringify(builderPath)};`,
+        `import { state } from ${JSON.stringify(counterPath)};`,
+        "export default () =>",
+        `  pill(icon("sparkles").color("#34d399"), text(${JSON.stringify(label)}), btn("Tap", () => { state.count++; }), slider(0.5, (v: number) => { state.changes.push(v); })).at("top-right");`,
+        "",
+      ].join("\n");
+    const builderWidgetPath = join(widgetsDir, "builderpill.ts");
+    writeFileSync(builderWidgetPath, widgetSource("builder hello"));
+    // Shape problems become problem cards, never a crash.
+    writeFileSync(join(widgetsDir, "bad.ts"), "export default () => ({ nope: true });\n");
+    writeFileSync(join(widgetsDir, "notfn.ts"), "export default 42;\n");
+    // Excluded from loading entirely (each would throw/problem if imported).
+    writeFileSync(join(widgetsDir, "skip.test.ts"), "throw new Error('must not load');\n");
+    writeFileSync(join(widgetsDir, "_hidden.ts"), "throw new Error('must not load');\n");
+    writeFileSync(join(widgetsDir, "types.d.ts"), "throw new Error('must not load');\n");
+    writeFileSync(join(widgetsDir, "help.svelte.ts"), "throw new Error('must not load');\n");
+    // A .svelte widget coexists in the same registry/shell.
+    const textPath = join(here, "primitives", "Text.svelte");
+    writeFileSync(join(widgetsDir, "good.svelte"), `<script>import Text from ${JSON.stringify(textPath)};</script><Text>svelte sibling</Text>`);
+
+    const widgetsPath = join(here, "widgets.svelte");
+    const entry = join(dir, "shell.svelte");
+    writeFileSync(entry, [`<script>import Widgets from ${JSON.stringify(widgetsPath)};`, "let { transport = undefined } = $props();", "</script>", "<Widgets {transport} />"].join("\n"));
+
+    const { startRunner } = await import("./runner.ts");
+    const { getWidgets, setWidgets } = await import("./widgets.ts");
+    const { state } = (await import(counterPath)) as any;
+    const sent: RuntimeMessage[] = [];
+    const byId = () => {
+      const map = new Map<string, any>();
+      for (const m of sent) if (m.type === "commit") for (const s of m.surfaces) map.set(s.id, s);
+      return map;
+    };
+    const findNode = (node: any, pred: (n: any) => boolean): any => {
+      if (!node) return undefined;
+      if (pred(node)) return node;
+      for (const c of node.children ?? []) { const hit = findNode(c, pred); if (hit) return hit; }
+      return undefined;
+    };
+    let runner: Awaited<ReturnType<typeof startRunner>> | undefined;
+    try {
+      runner = await startRunner({ entry, send: (m) => sent.push(m), surfaceId: "shell" });
+
+      const loaded = getWidgets();
+      expect(loaded.map((w) => w.name)).toEqual(["bad", "builderpill", "good", "notfn"]);
+      const bp = loaded.find((w) => w.name === "builderpill")!;
+      expect(typeof bp.Component).toBe("function");
+      expect(bp.problem).toBeUndefined();
+      expect(loaded.find((w) => w.name === "bad")!.problem).toContain("must return a builder");
+      expect(loaded.find((w) => w.name === "notfn")!.problem).toContain("function returning a quickzsh-svelte builder");
+      expect(byId().has("bad-problem")).toBe(true);
+      expect(byId().has("notfn-problem")).toBe(true);
+
+      await Bun.sleep(50);
+      const surfaces = byId();
+      const pillSurface = surfaces.get("builderpill");
+      expect(pillSurface).toBeDefined();
+      expect(pillSurface.surface).toMatchObject({ anchor: "top-right", blur: "hud" });
+      expect(treeTexts(pillSurface.root)).toContain("builder hello");
+      expect(findNode(pillSurface.root, (n: any) => n.type === "icon")).toMatchObject({ name: "sparkles", color: "#34d399" });
+      expect(treeTexts(surfaces.get("good")!.root)).toContain("svelte sibling");
+
+      // Click dispatch reaches the builder handler through the host id.
+      const button = findNode(pillSurface.root, (n: any) => n.type === "button");
+      expect(button.label).toBe("Tap");
+      expect(typeof button.onClick).toBe("string");
+      runner.handleMessage({ type: "event", handlerId: button.onClick, surfaceId: "builderpill" });
+      expect(state.count).toBe(1);
+      // Slider onChange receives the unwrapped value, not the host event.
+      const sliderNode = findNode(pillSurface.root, (n: any) => n.type === "slider");
+      runner.handleMessage({ type: "event", handlerId: sliderNode.onChange, surfaceId: "builderpill", value: 0.75 });
+      expect(state.changes).toEqual([0.75]);
+
+      // Edit + save: the fs watcher treats widgets/*.ts as a widget
+      // change and hot-reloads the builder (new static snapshot).
+      writeFileSync(builderWidgetPath, widgetSource("builder hello v2"));
+      const deadline = Date.now() + 15000;
+      let reloaded: any;
+      while (Date.now() < deadline) {
+        reloaded = byId().get("builderpill");
+        if (reloaded && treeTexts(reloaded.root).includes("builder hello v2")) break;
+        await Bun.sleep(50);
+      }
+      expect(reloaded).toBeDefined();
+      expect(treeTexts(reloaded.root)).toContain("builder hello v2");
+      expect(reloaded.surface).toMatchObject({ anchor: "top-right" });
+      const button2 = findNode(reloaded.root, (n: any) => n.type === "button");
+      runner.handleMessage({ type: "event", handlerId: button2.onClick, surfaceId: "builderpill" });
+      expect(state.count).toBe(2);
+    } finally {
+      runner?.stop();
+      setWidgets([]);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30000);
+});

@@ -39,11 +39,19 @@ enum FirstOpen {
     private static func setUp() throws {
         let fileManager = FileManager.default
         let configDir = resolveConfigDir()
-        // A legacy shell.tsx counts as an existing config (back-compat);
-        // init only scaffolds shell.svelte when neither is present.
-        let hasShell = fileManager.fileExists(atPath: "\(configDir)/shell.svelte")
-            || fileManager.fileExists(atPath: "\(configDir)/shell.tsx")
-        if !hasShell, runInit(configDir) != 0 {
+        let shellSvelte = "\(configDir)/shell.svelte"
+        let legacyShell = "\(configDir)/shell.tsx"
+        if !fileManager.fileExists(atPath: shellSvelte),
+           fileManager.fileExists(atPath: legacyShell) {
+            // Only a legacy entry: do not silently init over it (that
+            // would scaffold a second shell next to it). Surface the
+            // migration instead — doctor reports the same warning.
+            throw Problem(
+                title: "QuickZshSvelte found a legacy shell.tsx",
+                detail: "legacy shell.tsx found at \(legacyShell) — quickzsh-svelte runs .svelte entries only; rename to shell.svelte after converting imports"
+            )
+        }
+        if !fileManager.fileExists(atPath: shellSvelte), runInit(configDir) != 0 {
             throw Problem(title: "QuickZshSvelte couldn't create its config folder", detail: configDir)
         }
 

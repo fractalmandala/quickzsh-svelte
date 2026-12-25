@@ -97,9 +97,8 @@ ln -sf "${APP_DEST}/Contents/MacOS/quickzsh-svelte" "$BIN_LINK"
 echo "Installed ${APP_DEST}"
 echo "Linked CLI: ${BIN_LINK}"
 
-# A legacy shell.tsx counts as an existing config (back-compat); init only
-# scaffolds shell.svelte when neither shell.svelte nor shell.tsx is present.
-if [[ "$AUTO_INIT" -eq 1 && -z "${QUICKZSH_SVELTE_CONFIG:-}" && ! -f "${HOME}/.config/quickzsh-svelte/shell.svelte" && ! -f "${HOME}/.config/quickzsh-svelte/shell.tsx" ]]; then
+# Init only scaffolds shell.svelte when none is present (.svelte entries only).
+if [[ "$AUTO_INIT" -eq 1 && -z "${QUICKZSH_SVELTE_CONFIG:-}" && ! -f "${HOME}/.config/quickzsh-svelte/shell.svelte" ]]; then
   "${APP_DEST}/Contents/MacOS/quickzsh-svelte" init
 fi
 

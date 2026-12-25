@@ -7,6 +7,34 @@
  *    of upstream runner.ts `loadWidgets` (mtime cache, per-file load
  *    failure → problem card beside the last good component) — so a shell
  *    rendering `<Widgets/>` shows them; changed files are cache-busted.
+ *  - `widgets/*.ts` (not `.test.ts`/`.d.ts`/`*.svelte.ts`, not `_`/dot
+ *    prefixed) are fluent-builder widgets: the default export is called
+ *    with no arguments (builder widgets have NO transport seam — the
+ *    factory runs in this process, so there is no channel to hand it;
+ *    hooks they create must be transport-free, as `createClock` is) and
+ *    must return a NodeBuilder (duck-typed: `toSurfaceDescriptor` and/or
+ *    `buildTree`). The loader converts the surface descriptor into a
+ *    generated wrapper `.svelte` (per-load temp dir, see
+ *    `importBuilderWidget`) rendering `<surface …spec>` over recursive
+ *    host markup, with builder handler ids rebound to closures that
+ *    dispatch into the builder's handler Map — so event dispatch, value
+ *    unwrapping (`onChange` receives the number), and the Widgets
+ *    Pill-prune all behave exactly as for a hand-written `.svelte`
+ *    widget that renders its own surface. STATIC SNAPSHOT semantics:
+ *    the builder is evaluated once at load/reload; there is no reactive
+ *    re-render (upstream TSX re-rendered through its reconciler). A
+ *    scaffolded `clock.time` is therefore as-of-load, not live — the
+ *    same limitation the `.ts` template has always had, now stated.
+ *    Shapes that cannot convert become problem cards instead: a
+ *    non-function default, a return value that is not a builder, a
+ *    builder that throws while building (e.g. an invalid `at()`
+ *    anchor), unknown node types, invalid attribute names, and
+ *    non-serializable field values (functions outside event fields,
+ *    circular/bigint values). One builder quirk is repaired in the
+ *    loader, not the descriptor: `pill(...).at(...)` placement is
+ *    dropped by builder's `splitSurfaceSpec` (`at` is not a surface
+ *    spec key and pill/card never normalize it), so placement is
+ *    re-applied from the builder's own props when the spec lacks it.
  *  - the entry `.svelte` (the shell) and `widgets/*.svelte` reload in place:
  *    the entry is re-imported with a `?v=N` cache-buster (the compiler
  *    propagates the buster to child `.svelte`/`.css` specifiers) and the host
@@ -78,7 +106,7 @@ async function ensurePlugin(): Promise<void> {
 
 import { registerGlobalStyles } from "./css-bridge.ts";
 import { createHost, type Host } from "./host/index.ts";
-import type { HostMessage, RuntimeMessage } from "./protocol.ts";
+import { NODE_TYPES, type HostMessage, type RuntimeMessage } from "./protocol.ts";
 import type { SystemMessage, SystemTransport } from "./hooks/transport.ts";
 import { dispatchControl, dispatchHotkey, hasControl } from "./registries.ts";
 import { setWidgets, type LoadedWidget } from "./widgets.ts";
@@ -90,6 +118,31 @@ let runnerInstanceSeq = 0;
 
 /** Filenames treated as the one global stylesheet next to the entry. */
 const GLOBAL_CSS_NAMES = new Set(["global.css", "style.css"]);
+
+/** Protocol event fields a builder node may carry as a handler-id string. */
+const BUILDER_HANDLER_FIELDS = new Set([
+  "onClick", "onRightClick", "onScroll", "onHoverStart", "onHoverEnd", "onChange", "onCommit", "onClickOutside",
+]);
+
+const BUILDER_NODE_TYPES = new Set<string>(NODE_TYPES);
+const BUILDER_TEXT_TAGS = new Set(["text", "marquee"]);
+
+/** Escape text for generated markup; the host reads text children, not attrs. */
+function escapeMarkupText(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\{/g, "&#123;")
+    .replace(/\}/g, "&#125;");
+}
+
+function describeBuilderShape(value: any): string {
+  if (value === null) return "null";
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "an array";
+  return `a ${typeof value}`;
+}
 
 export interface RunnerTransport extends SystemTransport {
   /** Deliver an inbound `{type:"system"}` HostMessage to subscribed hooks. */
@@ -231,7 +284,166 @@ export async function startRunner(options: RunnerOptions): Promise<Runner> {
   const widgetCache = new Map<string, { mtimeMs: number; widget: LoadedWidget }>();
 
   function isActiveWidgetFile(file: string): boolean {
-    return !file.startsWith(".") && !file.startsWith("_") && file.endsWith(".svelte") && !file.includes(".test.");
+    if (file.startsWith(".") || file.startsWith("_") || file.includes(".test.") || file.endsWith(".d.ts")) return false;
+    if (file.endsWith(".svelte")) return true;
+    // Plain-.ts builder widgets; `*.svelte.ts` runes modules are shared
+    // helpers (restart semantics), never widgets themselves.
+    return file.endsWith(".ts") && !file.endsWith(".svelte.ts");
+  }
+
+  /**
+   * Convert a `.ts` builder widget (see the header's static-snapshot
+   * note) into a mountable component. Shape problems return a problem
+   * LoadedWidget; evaluation/conversion throws are caught by
+   * `importWidget`, which keeps the previous component like a compile
+   * error does. Handler functions cannot be serialized into generated
+   * source, so each load writes a tiny handlers module in a fresh temp
+   * dir (unique per load/reload, inside the per-runner wrapper dir that
+   * `stop()` removes), populates its Map, and the generated wrapper
+   * imports `dispatch` from that exact path — a reload therefore gets a
+   * fresh module instance, never a stale cached one.
+   */
+  async function importBuilderWidget(file: string, name: string, exported: any): Promise<LoadedWidget> {
+    if (typeof exported !== "function") {
+      return {
+        name,
+        problem: `${file} needs an "export default" function returning a quickzsh-svelte builder (pill(...), row(...), …) to show.`,
+      };
+    }
+    const built = exported();
+    if (
+      !built ||
+      typeof built !== "object" ||
+      (typeof built.toSurfaceDescriptor !== "function" && typeof built.buildTree !== "function")
+    ) {
+      return {
+        name,
+        problem: `${file}'s default export must return a builder from "quickzsh-svelte" (pill(...), row(...), surface(...), …); got ${describeBuilderShape(built)}.`,
+      };
+    }
+    let descriptor: any;
+    let rawHandlers: any;
+    if (typeof built.toSurfaceDescriptor === "function") {
+      const out = built.toSurfaceDescriptor(name);
+      descriptor = out?.descriptor;
+      rawHandlers = out?.handlers;
+    } else {
+      const tree = built.buildTree();
+      descriptor = { kind: "surface", id: name, surface: {}, root: tree?.node };
+      rawHandlers = tree?.handlers;
+    }
+    const handlersMap: Map<string, any> =
+      rawHandlers instanceof Map ? rawHandlers : new Map(Object.entries(rawHandlers ?? {}));
+    if (!descriptor || typeof descriptor !== "object" || !descriptor.root || typeof descriptor.root.type !== "string") {
+      throw new Error(`${file}: cannot convert builder widget — descriptor has no root node`);
+    }
+    // Placement repair (see header): pill/card/plain builders drop `at`
+    // in toSurfaceDescriptor; re-apply it from the builder's props when
+    // the spec has no placement of its own. normalizeSurfaceProps rules:
+    // string → anchor, [x, y] → x/y.
+    const surfaceSpec: Record<string, any> = { ...(descriptor.surface ?? {}) };
+    const at = (built as any).props?.at ?? (built as any).props?.anchor;
+    if (surfaceSpec.anchor === undefined && surfaceSpec.x === undefined && surfaceSpec.y === undefined && at !== undefined) {
+      if (typeof at === "string") surfaceSpec.anchor = at;
+      else if (Array.isArray(at)) {
+        surfaceSpec.x = at[0];
+        surfaceSpec.y = at[1];
+      }
+    }
+
+    const cannot = (reason: string): Error => new Error(`${file}: cannot convert builder widget — ${reason}`);
+    const serializeAttr = (key: string, value: any, where: string): string => {
+      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) throw cannot(`invalid attribute name "${key}" at ${where}`);
+      if (BUILDER_HANDLER_FIELDS.has(key) && typeof value === "string" && handlersMap.has(value)) {
+        // Rebind the builder's path-based handler id to a closure: the
+        // host mints its own id for this listener and dispatch reaches
+        // the builder handler with the host event, whose `.value`
+        // unwrapping is already done by the builder's wrapHandler for
+        // onChange/onCommit/onScroll (mirroring primitives/Slider.svelte).
+        return `${key}={(e) => dispatch(${JSON.stringify(value)}, e)}`;
+      }
+      if (typeof value === "function") {
+        throw cannot(`field "${key}" at ${where} is a function, not a handler id — only event fields dispatch`);
+      }
+      if (typeof value === "string" && /^[^"<>&`{}]*$/.test(value)) return `${key}="${value}"`;
+      let json: string | undefined;
+      try {
+        json = JSON.stringify(value);
+      } catch (error) {
+        throw cannot(`field "${key}" at ${where} is not serializable (${describeError(error)})`);
+      }
+      if (json === undefined) throw cannot(`field "${key}" at ${where} is not serializable (${typeof value})`);
+      return `${key}={${json}}`;
+    };
+    const nodeMarkup = (node: any, path: string): string => {
+      if (!node || typeof node !== "object" || typeof node.type !== "string") {
+        throw cannot(`node at ${path} has no string type`);
+      }
+      if (!BUILDER_NODE_TYPES.has(node.type)) throw cannot(`unknown node type "${node.type}" at ${path}`);
+      const isTextLike = BUILDER_TEXT_TAGS.has(node.type);
+      const attrs: string[] = [];
+      for (const key of Object.keys(node)) {
+        if (key === "type" || key === "children" || key === "key") continue;
+        // host/tree.ts sets a text element's `text` from its descendant
+        // text and discards any `text` attribute — so a text node's
+        // text is emitted as escaped child content below, never as an
+        // attr (a `text={...}` attr would be lost).
+        if (isTextLike && key === "text") continue;
+        const value = node[key];
+        if (value === undefined) continue;
+        attrs.push(serializeAttr(key, value, `${path}:${node.type}`));
+      }
+      const attrText = attrs.length > 0 ? ` ${attrs.join(" ")}` : "";
+      const children = node.children ?? [];
+      if (!Array.isArray(children)) throw cannot(`children at ${path} is not an array`);
+      const childMarkup = children.map((child: any, i: number) => nodeMarkup(child, `${path}/${i}`)).join("\n");
+      if (isTextLike) {
+        const text = node.text === undefined ? "" : String(node.text);
+        return `<${node.type}${attrText}>${escapeMarkupText(text)}${childMarkup}</${node.type}>`;
+      }
+      return `<${node.type}${attrText}>${childMarkup}</${node.type}>`;
+    };
+    const specAttrs: string[] = [];
+    for (const key of Object.keys(surfaceSpec)) {
+      if (key === "id") continue;
+      const value = surfaceSpec[key];
+      if (value === undefined) continue;
+      specAttrs.push(serializeAttr(key, value, "surface"));
+    }
+    const surfaceId = String(descriptor.id ?? name);
+    const markup = `<surface${specAttrs.length > 0 ? ` ${specAttrs.join(" ")}` : ""} id={${JSON.stringify(surfaceId)}}>\n${nodeMarkup(descriptor.root, "root")}\n</surface>`;
+
+    const seq = ++reloadSeq;
+    const genDir = join(wrapperDir, `builder-${name}-${seq}`);
+    mkdirSync(genDir, { recursive: true });
+    const handlersPath = join(genDir, "handlers.ts");
+    writeFileSync(
+      handlersPath,
+      [
+        "export const handlers = new Map();",
+        "export function dispatch(id, event) { const fn = handlers.get(id); if (fn) fn(event); }",
+        "export function setHandlers(map) { handlers.clear(); for (const [k, v] of map) handlers.set(k, v); }",
+        "",
+      ].join("\n"),
+    );
+    const handlersModule: any = await import(handlersPath);
+    handlersModule.setHandlers(handlersMap);
+    const wrapperPath = join(genDir, `Widget-${seq}.svelte`);
+    writeFileSync(
+      wrapperPath,
+      [
+        "<script>",
+        `import { dispatch } from ${JSON.stringify(handlersPath)};`,
+        "// No $props: Widgets forwards `transport`, which builder widgets",
+        "// cannot use (no transport seam — see importBuilderWidget).",
+        "</script>",
+        markup,
+        "",
+      ].join("\n"),
+    );
+    const Component = (await import(wrapperPath)).default;
+    if (typeof Component !== "function") throw cannot("generated wrapper has no component default export");
+    return { name, Component };
   }
 
   async function importWidget(file: string, cacheBust: boolean, previous?: LoadedWidget): Promise<LoadedWidget> {
@@ -244,8 +456,14 @@ export async function startRunner(options: RunnerOptions): Promise<Runner> {
       }
       const exported = (await import(spec)).default;
       if (exported === undefined) {
-        return { name, problem: `${file} needs an "export default" in front of the component to show.` };
+        return {
+          name,
+          problem: file.endsWith(".ts")
+            ? `${file} needs an "export default" function returning a builder to show.`
+            : `${file} needs an "export default" in front of the component to show.`,
+        };
       }
+      if (file.endsWith(".ts")) return importBuilderWidget(file, name, exported);
       // Svelte deviation: upstream wrapped non-function defaults as
       // `() => exported` (a TSX child); a .svelte default is a component
       // or nothing, so a non-function default is a load problem.
@@ -339,11 +557,15 @@ export async function startRunner(options: RunnerOptions): Promise<Runner> {
       }
       cssOnly = false;
       const isEntry = normalized === entryFilename;
+      const inWidgetsRoot =
+        normalized.startsWith("widgets/") && !normalized.slice("widgets/".length).includes("/");
+      // Excluded widget-adjacent files (tests, declarations) never load:
+      // ignore their changes entirely rather than restarting the worker.
+      if (inWidgetsRoot && (normalized.endsWith(".d.ts") || normalized.includes(".test."))) continue;
       const isWidget =
-        normalized.startsWith("widgets/") &&
-        !normalized.slice("widgets/".length).includes("/") &&
-        normalized.endsWith(".svelte") &&
-        !normalized.endsWith(".svelte.ts");
+        inWidgetsRoot &&
+        ((normalized.endsWith(".svelte") && !normalized.endsWith(".svelte.ts")) ||
+          (normalized.endsWith(".ts") && !normalized.endsWith(".svelte.ts")));
       if (isWidget) changedWidgets.add(basename(normalized));
       if (isEntry || isWidget || normalized === "widgets") {
         needsRemount = true;

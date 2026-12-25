@@ -104,6 +104,31 @@ func runInit(_ dirArg: String?) -> Int32 {
     if !fm.fileExists(atPath: "\(runtimeDir)/runner.ts") {
         fputs("Warning: runtime not found at \(runtimeDir). Set QUICKZSH_SVELTE_RUNTIME or run from an installed QuickZshSvelte.app.\n", stderr)
     }
+    // node_modules holding svelte/bun-types: next to the runtime sources
+    // in an installed app, or beside runtime/ in a repo checkout (where
+    // runtimeDir is <repo>/runtime and deps live in <repo>/node_modules).
+    let runtimeNodeModules = "\(runtimeDir)/node_modules"
+    let parentNodeModules = URL(fileURLWithPath: runtimeDir)
+        .deletingLastPathComponent()
+        .appendingPathComponent("node_modules")
+        .path
+    let nodeModulesDir = fm.fileExists(atPath: "\(runtimeNodeModules)/svelte/package.json")
+        ? runtimeNodeModules
+        : (fm.fileExists(atPath: "\(parentNodeModules)/svelte/package.json")
+            ? parentNodeModules
+            : runtimeNodeModules)
+    // Verified against the installed layout: bun-types' entry is
+    // index.d.ts (no bun-types.d.ts); svelte's root types are
+    // types/index.d.ts and subpaths (compiler, store, elements, …)
+    // have root-level <name>.d.ts files, with types/index.d.ts as the
+    // fallback for subpaths that only re-export through it. The "types"/
+    // "typeRoots" pair is what actually loads bun-types (+ @types/node,
+    // which bun-types/index.d.ts references) as global types — a bare
+    // "paths" entry is not consulted for type-library lookup, and from
+    // a config dir outside the repo there is no ancestor node_modules
+    // for the default @types walk to find. Verified empirically: with
+    // paths alone, a fresh init still failed svelte-check with 99
+    // errors, all missing Bun/process/Buffer/node:* globals.
     let tsconfig = """
     {
       "compilerOptions": {
@@ -116,12 +141,17 @@ func runInit(_ dirArg: String?) -> Int32 {
         "noEmit": true,
         "skipLibCheck": true,
         "allowImportingTsExtensions": true,
+        "types": ["bun-types", "node"],
+        "typeRoots": ["\(nodeModulesDir)", "\(nodeModulesDir)/@types"],
         "paths": {
           "quickzsh-svelte": ["\(runtimeDir)/index.ts"],
           "quickzsh-svelte/components": ["\(runtimeDir)/components/index.ts"],
           "quickzsh-svelte/parts": ["\(runtimeDir)/parts/index.ts"],
           "quickzsh-svelte/wm": ["\(runtimeDir)/wm/index.ts"],
-          "quickzsh-svelte/*": ["\(runtimeDir)/*"]
+          "quickzsh-svelte/*": ["\(runtimeDir)/*"],
+          "bun-types": ["\(nodeModulesDir)/bun-types/index.d.ts"],
+          "svelte": ["\(nodeModulesDir)/svelte/types/index.d.ts"],
+          "svelte/*": ["\(nodeModulesDir)/svelte/*.d.ts", "\(nodeModulesDir)/svelte/types/*.d.ts", "\(nodeModulesDir)/svelte/types/index.d.ts"]
         }
       }
     }
@@ -416,12 +446,11 @@ func runDoctor() -> Int32 {
 
     let configDir = resolveConfigDir()
     let shellPath = "\(configDir)/shell.svelte"
-    // Legacy back-compat: a pre-Svelte shell.tsx still resolves.
     let legacyShellPath = "\(configDir)/shell.tsx"
     if fm.fileExists(atPath: shellPath) {
         print("[ok]   config: \(shellPath)")
     } else if fm.fileExists(atPath: legacyShellPath) {
-        print("[ok]   config: \(legacyShellPath) (legacy shell.tsx — rename to shell.svelte to migrate)")
+        print("[warn] legacy shell.tsx found at \(legacyShellPath) — quickzsh-svelte runs .svelte entries only; rename to shell.svelte after converting imports")
     } else {
         print("[warn] no config at \(shellPath) — run: quickzsh-svelte init")
     }

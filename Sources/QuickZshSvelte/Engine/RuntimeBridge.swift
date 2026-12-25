@@ -345,17 +345,13 @@ final class RuntimeBridge {
         if let envPath = ProcessInfo.processInfo.environment["QUICKZSH_SVELTE_CONFIG"],
            fm.fileExists(atPath: envPath) {
             // QUICKZSH_SVELTE_CONFIG may name the entry file directly, or a
-            // config directory holding shell.svelte (preferred) or a
-            // legacy shell.tsx (back-compat, see below).
+            // config directory holding shell.svelte. (.svelte entries only:
+            // there is no legacy shell.tsx resolution.)
             var isDir: ObjCBool = false
             if fm.fileExists(atPath: envPath, isDirectory: &isDir), isDir.boolValue {
                 let svelteEntry = "\(envPath)/shell.svelte"
                 if fm.fileExists(atPath: svelteEntry) {
                     return svelteEntry
-                }
-                let legacyEntry = "\(envPath)/shell.tsx"
-                if fm.fileExists(atPath: legacyEntry) {
-                    return legacyEntry
                 }
             }
             return envPath
@@ -363,13 +359,6 @@ final class RuntimeBridge {
         let userConfig = "\(home)/.config/quickzsh-svelte/shell.svelte"
         if fm.fileExists(atPath: userConfig) {
             return userConfig
-        }
-        // Legacy back-compat: installs scaffolded before the Svelte port
-        // have shell.tsx here. Accept it when no shell.svelte exists so
-        // those configs keep running until renamed.
-        let legacyUserConfig = "\(home)/.config/quickzsh-svelte/shell.tsx"
-        if fm.fileExists(atPath: legacyUserConfig) {
-            return legacyUserConfig
         }
         let runtimeParent = URL(fileURLWithPath: resolveRuntimeDir()).deletingLastPathComponent()
         let defaultExample = runtimeParent.appendingPathComponent("examples/shell.svelte").path
