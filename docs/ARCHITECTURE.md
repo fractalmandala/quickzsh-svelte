@@ -24,8 +24,9 @@
 ```
 
 The diagram shows the Svelte authoring layout. The host's own entry
-resolution defaults to `shell.svelte` (scaffolded by `init`), then a legacy
-`shell.tsx` (back-compat), then `examples/shell.svelte`; `QUICKZSH_SVELTE_CONFIG`
+resolution defaults to `shell.svelte` (scaffolded by `init`), then
+`examples/shell.svelte` (`.svelte` entries only; `doctor` warns on a stray
+legacy `shell.tsx`); `QUICKZSH_SVELTE_CONFIG`
 is accepted as an entry file or a config dir — see
 [README — Swift host contract](../README.md#swift-host-contract-unchanged-wire-protocol).
 
@@ -49,8 +50,8 @@ is accepted as an entry file or a config dir — see
 | [`runtime/windows.ts`](../runtime/windows.ts) | Transport-first functions that focus, place and close other apps' windows, and hide or quit apps: `controlWindow(transport, …)`, `placeWindow`, `controlApp`, `requestWindowAccess`, plus the `createWindowActions(transport)` bundle. |
 | [`runtime/css.ts`](../runtime/css.ts) + [`runtime/css-bridge.ts`](../runtime/css-bridge.ts) | Custom CSS parser, `:root` variable resolver, specificity sorter, selector matcher (`#id`, `.class`, tag, descendant, `:hover`, `:active`), and declaration compiler. `css-bridge.ts` registers the one global sheet and per-component sibling `.css` sources with live hosts. |
 | [`runtime/builder.ts`](../runtime/builder.ts) | Immutable chainable builder API (`pill`, `card`, `surface`, `overlay`, `row`, `col`, …, plus `segmented`) for plain `.ts`: builds protocol `UINode` trees directly — `build()`, `buildTree()` (node + handler map), `toSurfaceDescriptor()`. It cannot instantiate Svelte components. |
-| [`runtime/widgets.svelte`](../runtime/widgets.svelte) + [`runtime/widgets.ts`](../runtime/widgets.ts) | `<Widgets />`: mounts the runner-loaded `widgets/*.svelte` registry, frames bare content in a `<Pill>` (a widget's own `<Surface>` is lifted to its own descriptor and an emptied Pill frame is pruned by the host converter — Fix 2), isolates throwing widgets (`<svelte:boundary>`), and renders inline error cards. |
-| [`runtime/runner.ts`](../runtime/runner.ts) | NDJSON stdio entry the Swift host spawns: loads the entry `.svelte` and `widgets/*.svelte`, `fs.watch` debounced hot-reload (global sheet live-restyle, sibling `.css` / entry / widget remount, shared-helper `reloadRequest` worker restart), and stdin dispatch (`event`/`system`/`ctl`/`hotkey`/`reload`/`shutdown`). |
+| [`runtime/widgets.svelte`](../runtime/widgets.svelte) + [`runtime/widgets.ts`](../runtime/widgets.ts) | `<Widgets />`: mounts the runner-loaded `widgets/*.svelte` / `widgets/*.ts` registry (`.ts` entries are builder widgets the runner wraps into components; static snapshot at load/reload), frames bare content in a `<Pill>` (a widget's own `<Surface>` is lifted to its own descriptor and an emptied Pill frame is pruned by the host converter — Fix 2), isolates throwing widgets (`<svelte:boundary>`), and renders inline error cards. |
+| [`runtime/runner.ts`](../runtime/runner.ts) | NDJSON stdio entry the Swift host spawns: loads the entry `.svelte` and `widgets/*.svelte` + builder `widgets/*.ts`, `fs.watch` debounced hot-reload (global sheet live-restyle, sibling `.css` / entry / widget remount, shared-helper `reloadRequest` worker restart), and stdin dispatch (`event`/`system`/`ctl`/`hotkey`/`reload`/`shutdown`). |
 
 ### Native macOS Host (`Sources/QuickZshSvelte/`)
 

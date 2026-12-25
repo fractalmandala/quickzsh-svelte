@@ -29,11 +29,11 @@ coexists separately.
 The upstream command set, renamed to `quickzsh-svelte`, with one Swift-side update (Fix 1): the host
 scaffolding writes Svelte filenames — `init` copies `examples/shell.svelte`
 + `examples/widgets/welcome.svelte` (plus the theme examples), `new` defaults
-to `.svelte` widgets (`--ts` for a plain `.ts` widget), `widgets` lists
+to `.svelte` widgets (`--ts` for a plain `.ts` builder widget), `widgets` lists
 `.svelte`/`.svelte.ts` plus legacy extensions, and the default entry
-resolves `~/.config/quickzsh-svelte/shell.svelte` → legacy `shell.tsx`
-(back-compat) → `examples/shell.svelte`. `QUICKZSH_SVELTE_CONFIG` is accepted as an
-entry file or a config dir. See [README — Swift host contract](../README.md#swift-host-contract-unchanged-wire-protocol).
+resolves `~/.config/quickzsh-svelte/shell.svelte` →
+`examples/shell.svelte` (`.svelte` entries only). `QUICKZSH_SVELTE_CONFIG` is accepted as an
+entry file or a config dir containing `shell.svelte`. See [README — Swift host contract](../README.md#swift-host-contract-unchanged-wire-protocol).
 
 | Command | What it does |
 | --- | --- |
@@ -59,8 +59,8 @@ entry file or a config dir. See [README — Swift host contract](../README.md#sw
 | `quickzsh-svelte service status` | Report whether the LaunchAgent is installed and running |
 
 Running `quickzsh-svelte` with no arguments behaves like `quickzsh-svelte run` (the host's
-default entry resolution looks for `shell.svelte`, then a legacy
-`shell.tsx`, then `examples/shell.svelte` — or pass your entry / set
+default entry resolution looks for `shell.svelte`, then
+`examples/shell.svelte` — or pass your entry / set
 `QUICKZSH_SVELTE_CONFIG`).
 
 ## Windows
@@ -359,7 +359,10 @@ returns `{ descriptor, handlers }` — keep the map to dispatch events.
 Surface-only fields (`blur`, anchor, level, …) exist only on the
 descriptor, and a surface builder nested inside a node builder expands to
 its container node only. (`segmented()`, `onChange()` and `onCommit()` are
-additions over upstream.)
+additions over upstream.) As a `widgets/*.ts` file whose default export is a
+no-arg builder function, the runner loads it via `toSurfaceDescriptor()` /
+`buildTree()`; the tree is a static snapshot evaluated at load/reload (no
+reactive re-render between reloads — e.g. `clock.time` reads as-of-load).
 
 ## Environment variables
 
@@ -367,7 +370,7 @@ All use the `QUICKZSH_SVELTE_` prefix (clean break: old `QUICKZSH_*` names are n
 
 | Variable | Purpose |
 | --- | --- |
-| `QUICKZSH_SVELTE_CONFIG` | Path to a custom shell entry file, or to a config dir containing `shell.svelte` (preferred) or a legacy `shell.tsx` |
+| `QUICKZSH_SVELTE_CONFIG` | Path to a custom shell entry file, or to a config dir containing `shell.svelte` (`.svelte` entries only) |
 | `QUICKZSH_SVELTE_BUN` | Path to the `bun` executable. Without it, QuickZshSvelte uses the Bun inside the app, then the one on your `PATH` |
 | `QUICKZSH_SVELTE_RUNTIME` | Path to a custom `runtime/` directory |
 | `QUICKZSH_SVELTE_SIGN_IDENTITY` | Code-signing identity used by `scripts/install.sh` and `scripts/dmg.sh` |
@@ -385,4 +388,4 @@ The LaunchAgent does not inherit terminal environment variables. Pass an explici
 - **Ad-hoc signing resets TCC permissions:** Sign with a persistent local certificate (`QuickZshSvelte Local Signing` or `QUICKZSH_SVELTE_SIGN_IDENTITY`) to keep Bluetooth and Automation approvals across rebuilds.
 - **State resets on reload:** Saving a widget resets that widget's `$state`. Saving the shell entry, a theme or a shared helper, or running `quickzsh-svelte reload`, resets them for every widget. Dragged window positions, the chosen theme and taskbar pins stay saved on disk.
 - **`ctl` timeout:** `quickzsh-svelte ctl` commands time out after 1.5 seconds.
-- **Legacy entry fallback:** a pre-Svelte `~/.config/quickzsh-svelte/shell.tsx` still resolves when no `shell.svelte` exists (back-compat); rename it to `shell.svelte` to migrate. `doctor` flags the legacy name with that hint.
+- **`.svelte` entries only:** a pre-Svelte `~/.config/quickzsh-svelte/shell.tsx` no longer resolves. `doctor` warns on a stray `shell.tsx` (`[warn] legacy shell.tsx found at … — quickzsh-svelte runs .svelte entries only; rename to shell.svelte after converting imports`) and the config status is not ok until you convert/rename it.

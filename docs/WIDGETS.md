@@ -2,9 +2,10 @@
 
 A widget is a top-level `.svelte` file in `widgets/` next to your shell entry
 with a default-exported component. Save the file and it appears on screen
-automatically. (The runner loads `widgets/*.svelte` only — `.ts`/`.js`
-widget files and subfolder files are not auto-loaded; put logic in a
-`.svelte.ts` helper and import it.)
+automatically. (The runner loads `widgets/*.svelte` and plain builder
+`widgets/*.ts` — see [Plain TypeScript](#plain-typescript-without-markup-builder);
+subfolder files are not auto-loaded. Put shared logic in a `.svelte.ts`
+helper and import it.)
 
 ```svelte
 <!-- widgets/hello.svelte -->
@@ -38,17 +39,18 @@ The filename without its extension becomes the widget's default `id` (`#hello` i
 
 `quickzsh-svelte init` creates `~/.config/quickzsh-svelte/` with the host's starter files:
 `shell.svelte`, `widgets/welcome.svelte`, and `themes/*.svelte` copied from
-this repo's `examples/` (a legacy `shell.tsx` config still counts as
-configured). The layout the **runner** loads — the one that matters for
+this repo's `examples/` (`.svelte` entries only: a stray legacy `shell.tsx`
+is warned on by `doctor`, not run). The layout the **runner** loads — the one that matters for
 authoring — is:
 
 | Path | Behavior |
 | --- | --- |
 | `widgets/<name>.svelte` | Auto-loaded as an active widget (files starting with `_` or `.`, and `*.test.*` files, are ignored). A new setup includes the welcome guide, `welcome.svelte` |
+| `widgets/<name>.ts` | Auto-loaded as a builder widget: its default export is called with no args and must return a builder from `quickzsh-svelte/builder.ts` (`toSurfaceDescriptor()`/`buildTree()`); static snapshot at load/reload, no reactive re-render. `_`/`.`-prefixed, `*.test.*`, `*.d.ts` and `*.svelte.ts` files are ignored |
 | `widgets/_helper.svelte.ts`, `widgets/subdir/*` | Ignored by the auto-loader; import them from your widgets. Editing a shared helper restarts the worker (see below) |
 | `themes/` | Your theme `.svelte` files live here; your shell wires them into `<Themes>` explicitly — this runtime does not auto-discover the folder |
 | `global.css` (legacy: `style.css`) | The one global stylesheet next to the entry: shared classes + `:root` variables, applied to every window. Component-only rules go in a sibling `<Name>.css` next to `<Name>.svelte` |
-| `shell.svelte` (the host default entry; also passable explicitly or via `QUICKZSH_SVELTE_CONFIG` as entry file or config dir — a legacy `shell.tsx` resolves only when no `shell.svelte` exists) | Root entry point; `<Widgets />` mounts everything from `widgets/` |
+| `shell.svelte` (the host default entry; also passable explicitly or via `QUICKZSH_SVELTE_CONFIG` as entry file or config dir — `.svelte` entries only, a stray legacy `shell.tsx` is warned on by `doctor`, not run) | Root entry point; `<Widgets />` mounts everything from `widgets/` |
 | `tsconfig.json` | Points your editor's TypeScript language server at the installed runtime types |
 
 ### How hot reload behaves
@@ -287,9 +289,16 @@ const tree = pill(icon("sparkles").color("#34d399")).at("top-right").buildTree()
 Call `build()` for just the node, `buildTree()` for `{ node, handlers }`,
 or `toSurfaceDescriptor(id)` at the root of a surface builder. See
 [Reference — Chainable builder API](REFERENCE.md#chainable-builder-api) for
-the boundaries. A builder tree is not a drop-in widget component — widgets
-are `.svelte` files; use the builder inside a `.svelte.ts` factory that
-feeds a component, or from tests/tools.
+the boundaries. A builder tree is not a Svelte component, but as a
+`widgets/<name>.ts` file (default export = no-arg builder function, e.g.
+`export default () => pill(icon("sparkles"), clock.time).at("top-right")`) the
+runner loads it: it calls the export, takes `toSurfaceDescriptor(name)` if
+present else `buildTree()`, and wraps the descriptor in a generated
+component whose handler ids dispatch into the builder's handler map.
+Semantics are a **static snapshot**: the builder is evaluated at
+load/reload only, with no reactive re-render between reloads (so
+`clock.time` shows as-of-load). Builder widgets have no transport seam —
+the default export is called with no arguments.
 
 ## Errors and troubleshooting
 
@@ -299,7 +308,7 @@ When a widget has an error, quickzsh-svelte shows a card in the bottom-right cor
 | --- | --- |
 | A transport-backed factory was called with no transport and stays at its default | The runner hands `transport` to the entry and `<Widgets>` forwards it — declare it in `$props()` (`let { transport } = $props()`) and pass it to the factory. Bare previews/components substitute a no-op transport, so defaults are expected outside the runner. |
 | `"needs a default export"` / widget doesn't appear | A `.svelte` file's component *is* its default export. Check `quickzsh-svelte widgets` output — it lists `.svelte`/`.svelte.ts` (plus legacy `.tsx`/`.ts`/`.jsx`/`.js`, excluding `*.test.*`); trust `quickzsh-svelte logs -f` and the screen |
-| Widget doesn't appear | Files starting with `_` or `.`, `*.test.*` files, files in subfolders, and non-`.svelte` files are ignored by the loader |
+| Widget doesn't appear | Files starting with `_` or `.`, `*.test.*` files, files in subfolders, and files that are neither `.svelte` nor plain builder `.ts` are ignored by the loader (a `.ts` widget whose default export is not a no-arg builder function shows a problem card) |
 | Values never update | You destructured a factory snapshot (`const { percent } = createBattery(transport)`). Read the getter (`battery.percent`) in markup, and return `subscribe()` from `$effect` |
 | Window won't drag in edit mode | It has `rememberPosition={false}`, as the built-in bars do, or is an `<Overlay>` |
 | A prop does nothing | Check its spelling. Unknown props are ignored; an editor with Svelte support underlines them |

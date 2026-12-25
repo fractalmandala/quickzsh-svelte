@@ -11,8 +11,9 @@ This guide takes you from zero to a running desktop shell, custom widgets, and y
 > `QUICKZSH_*` env vars and the old `quickzsh` config dir are no longer read,
 > and an old upstream install coexists separately — including the host
 > scaffolding: `init`/`new` write `.svelte`
-> files and the default entry resolves `shell.svelte` (a legacy `shell.tsx`
-> is still accepted as a fallback). See [Known deviations](../README.md#known-deviations)
+> files and the default entry resolves `shell.svelte` only (`.svelte` entries;
+> a stray legacy `shell.tsx` makes `doctor` warn — it no longer runs). See
+> [Known deviations](../README.md#known-deviations)
 > in the README. Everything in this guide is written for the `.svelte`
 > authoring surface.
 
@@ -38,9 +39,9 @@ cd quickzsh
 > **Svelte port note:** a starter config created by `install.sh`/`quickzsh-svelte init`
 > lands as `shell.svelte` with `widgets/welcome.svelte` and `themes/*.svelte`
 > copied from this repo's `examples/`. The host's default entry resolves
-> `~/.config/quickzsh-svelte/shell.svelte` first, then a legacy `shell.tsx`
-> (back-compat), then `examples/shell.svelte`. Pass an entry explicitly or
-> via `QUICKZSH_SVELTE_CONFIG` (entry file or config dir) for anything else.
+> `~/.config/quickzsh-svelte/shell.svelte` first, then `examples/shell.svelte`
+> (`.svelte` entries only). Pass an entry explicitly or via
+> `QUICKZSH_SVELTE_CONFIG` (entry file or config dir) for anything else.
 
 If your terminal prints `command not found: quickzsh-svelte`, add `~/.local/bin` to your shell `PATH`:
 
@@ -49,8 +50,8 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
 
 Run `quickzsh-svelte doctor` anytime to confirm everything is healthy. (Its config
-check reports `shell.svelte`; a legacy `shell.tsx` still counts, with a
-rename-to-`shell.svelte` hint.)
+check reports `shell.svelte`; a stray legacy `shell.tsx` is a `[warn]`, not ok —
+rename to `shell.svelte` after converting imports.)
 
 ### Install from a DMG
 
@@ -129,10 +130,10 @@ loads are `.svelte` (plus the one global stylesheet):
 ```text
 ~/.config/quickzsh-svelte/
 ├── shell.svelte              # Root entry point — the host's default entry
-│                             # (legacy shell.tsx accepted as fallback; explicit path / QUICKZSH_SVELTE_CONFIG also work)
+│                             # (.svelte entries only; explicit path / QUICKZSH_SVELTE_CONFIG also work)
 ├── global.css                # Global stylesheet: classes/variables shared across components
 │                             # (the legacy name style.css is also accepted as the global sheet)
-├── tsconfig.json             # Lets your editor check your files
+├── tsconfig.json             # Lets your editor check your files (init's generated form maps `quickzsh-svelte`, `bun-types` and `svelte` into the installed runtime's node_modules)
 ├── themes/                   # Theme components live here as .svelte files; your shell
 │   ├── home.svelte           # wires them into <Themes> (no folder auto-discovery — see §6)
 │   ├── float.svelte
@@ -403,7 +404,7 @@ The picker also takes commands:
 ## 9. Troubleshooting
 
 - **Run `quickzsh-svelte doctor` first.** It flags missing prerequisites, PATH issues, a stopped daemon, and optional setup items in one view.
-- **Nothing appears on screen:** Run `quickzsh-svelte logs -f` to see runtime errors, or `quickzsh-svelte reload` after editing config files. If you started from a fresh `init` config, the host's default entry is `shell.svelte` (a legacy `shell.tsx` is accepted when no `shell.svelte` exists) — check `quickzsh-svelte doctor`'s config line.
+- **Nothing appears on screen:** Run `quickzsh-svelte logs -f` to see runtime errors, or `quickzsh-svelte reload` after editing config files. If you started from a fresh `init` config, the host's default entry is `shell.svelte` (`.svelte` entries only — a stray legacy `shell.tsx` is warned on, not run) — check `quickzsh-svelte doctor`'s config line.
 - **Your theme isn't the one showing:** If a theme fails to load, QuickZshSvelte shows the `initial` theme passed to `<Themes>` and a card naming the problem. Your theme returns once it is fixed. Also confirm the theme is actually in the `themes` list your shell passes — this runtime does not scan the `themes/` folder.
 - **`Cannot find module` for the runtime parts after updating:** Your `tsconfig.json` is from an older version. Move it out of the config folder and run `quickzsh-svelte init` to make a new one, then bring your `.svelte` files over.
 - **Widget threw an error:** QuickZshSvelte keeps healthy widgets running and shows an error card in the bottom-right corner naming the widget and the problem. Syntax errors include the line.

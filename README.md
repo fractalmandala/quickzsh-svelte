@@ -89,10 +89,11 @@ defaults to `widgets/<name>.svelte` (strip `.svelte.ts`/`.svelte`/`.tsx`/`.ts`
 suffixes; `--ts` still makes a `.ts` widget, `--overlay` a `.svelte`
 Overlay widget); `widgets` lists `.svelte`/`.svelte.ts` plus legacy
 `.tsx`/`.ts`/`.jsx`/`.js` (excluding `*.test.*`); the default entry is
-`~/.config/quickzsh-svelte/shell.svelte` → legacy `shell.tsx` (back-compat) →
+`~/.config/quickzsh-svelte/shell.svelte` →
 `examples/shell.svelte`, and `QUICKZSH_SVELTE_CONFIG` is accepted as an entry file
-or a config dir (svelte preferred, legacy accepted). `doctor` reports
-`shell.svelte`, else a legacy `shell.tsx` with a rename hint.
+or a config dir containing `shell.svelte` (`.svelte` entries only — there is no
+legacy `.tsx` resolution). `doctor` reports `shell.svelte`, and warns (not ok) on a
+stray legacy `shell.tsx` with a rename hint.
 
 ## Running tests / build
 
@@ -159,7 +160,10 @@ Details in the files named; the verification record is
    path-based handler ids; keep the map from `buildTree()` /
    `toSurfaceDescriptor()` to dispatch them. Surface-only fields exist only
    on the descriptor, and a surface builder nested inside a node builder
-   expands to its container node only.
+   expands to its container node only. As a `widgets/*.ts` file (default export
+   called with no args), the runner loads it through this same builder API;
+   the tree is a static snapshot evaluated at load/reload — no reactive
+   re-render between reloads.
 4. **Preview colours default.** `ThemePreviews` merges a partial `colors`
    over the canonical palette (`runtime/parts/colors.ts`), so a bare
    preview renders the default sketch; upstream required full colours.
