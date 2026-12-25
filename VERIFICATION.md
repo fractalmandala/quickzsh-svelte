@@ -897,6 +897,67 @@ Note: the live daemon was not restarted by this task (headless subprocess
 proof only); the running app picks the rewritten config up on its next
 reload/restart (`quickzsh-svelte reload`).
 
+## 11. Loose ends fixed — builder `.ts` widgets, legacy `shell.tsx` removal, init tsconfig (Tasks AO/AP/AQ, 2026-12-25)
+
+Three loose ends from the bare-import pass (§10), fixed in one sweep:
+
+- **LE1 — `.ts` builder widgets load (AO).** `runtime/runner.ts` now accepts
+  plain `widgets/*.ts` (not `*.test.*`, `*.d.ts`, `*.svelte.ts`, or `_`/dot
+  prefixed) alongside `.svelte`, in load *and* hot-reload detection. The
+  default export is called with no args (no transport seam — builder widgets
+  have none); the result is duck-typed for `toSurfaceDescriptor(name)` (else
+  `buildTree()`), and wrapped in a generated component rendering the
+  descriptor's host markup with handler ids dispatching into the builder's
+  handler map. Semantics are a **static snapshot** at load/reload — no
+  reactive re-render between reloads (`clock.time` reads as-of-load).
+  `runtime/runner.test.ts` covers a `.ts` builder widget (counter dispatch,
+  edit-to-reload) coexisting with a `.svelte` widget. `Widgets.svelte` needed
+  no change.
+- **LE2 — legacy `shell.tsx` fallback deleted (AP).** Clean break, consistent
+  everywhere: `RuntimeBridge.resolveEntryPath` resolves `.svelte` entries
+  only; `FirstOpen` throws a migration alert if *only* `shell.tsx` exists
+  (instead of silently init-scaffolding beside it); `install.sh` AUTO_INIT
+  checks `shell.svelte` only; `doctor` warns (not ok) on a stray `shell.tsx`:
+  `[warn] legacy shell.tsx found at … — quickzsh-svelte runs .svelte entries
+  only; rename to shell.svelte after converting imports`. Doctor smokes
+  (built binary, `/tmp/qz-aq`): (a) `shell.svelte` → `[ok] config: …`;
+  (b) only `shell.tsx` → the warn line above; (c) empty → `[warn] no config …`
+  as before.
+- **LE3 — generated tsconfig resolves bun-types/svelte (AP).** `runInit`
+  now emits `"types": ["bun-types", "node"]` + `typeRoots` into the runtime's
+  `node_modules` (paths alone are not consulted for type-library lookup — that
+  was the 99-error cause), plus `bun-types` → `bun-types/index.d.ts`
+  (verified: no `bun-types.d.ts`), `svelte` → `svelte/types/index.d.ts`, and
+  `svelte/*` → `[svelte/*.d.ts, svelte/types/*.d.ts, svelte/types/index.d.ts]`,
+  keeping the `quickzsh-svelte` wildcards and `skipLibCheck`. The live
+  `~/.config/quickzsh-svelte/tsconfig.json` was aligned to the same generated
+  form (AQ; its `quickzsh-svelte` paths already pointed at this repo's runtime).
+
+Docs aligned (AQ): every legacy-fallback passage in `README.md` +
+`docs/{GETTING_STARTED,REFERENCE,ARCHITECTURE,WIDGETS}.md` rewritten to
+"`.svelte` entries only; `doctor` warns on a stray `shell.tsx`"; WIDGETS.md /
+REFERENCE.md / README now document `.ts` builder-widget loading + static
+snapshot semantics; GETTING_STARTED notes init's generated tsconfig mappings.
+
+Final gates (AQ, verbatim):
+
+```
+176 pass / 0 fail        [bun test runtime/]
+tsc exit=0               [bunx tsc --noEmit -p tsconfig.json]
+svelte-check: 0 errors, 0 warnings   [repo]
+svelte-check: 0 errors, 0 warnings   [--tsconfig /tmp/qz-aq/fresh/tsconfig.json, fresh `init` output, run from that dir]
+Build complete!          [swift build]
+```
+
+`shell.tsx` grep post-fix, classified: README/docs/Sources contain only the
+doctor-warn / migration mentions above (plus `RuntimeBridge.swift`'s
+"no legacy shell.tsx resolution" comment); §3/§7 rows in this document are
+historical records of the pre-fix state, superseded by this section.
+Leftover note: `doctor`'s config-dir resolution treats
+`QUICKZSH_SVELTE_CONFIG` as a file path (parent dir is the config dir) — the
+smokes above pass `<dir>/shell.svelte`; pre-existing AP-era behaviour,
+unchanged here.
+
 ## References consulted
 
 - Task AG read/run: this document (esp. §6 branding item, §4.1 smoke
@@ -935,6 +996,7 @@ reload/restart (`quickzsh-svelte reload`).
 - **Not consulted:** upstream `Sources/` file contents beyond the
   `diff -rq` identity check, upstream `docs/*` prose (Task U owned the
   rewrite), `quickzsh-main/CHANGELOG.md`/`CONTRIBUTING.md`, wiki pages.
+- Task AQ read/run: AO/AP diffs + summaries as given; `README.md`, `docs/{GETTING_STARTED,REFERENCE,ARCHITECTURE,WIDGETS}.md` (shell.tsx / `.ts`-widget passages); `main.swift` generated tsconfig; live `~/.config/quickzsh-svelte/tsconfig.json`; reran `swift build`, `bun test runtime/`, `bunx tsc --noEmit`, repo + fresh-init `svelte-check`, built-binary `init`/`doctor` smokes (a/b/c above); `shell.tsx` grep classification. Not consulted: AO/AP internals beyond their diffs (runner/FirstOpen/RuntimeBridge/install.sh changes taken as given, gates re-proven).
 - Task AN read/run: `git diff` of the AL/AM working tree; `diff -r` live
   config vs `examples/`; live import grep; `Sources/QuickZshSvelte/main.swift`
   `runInit` tsconfig + `RuntimeBridge.resolveRuntimeDir`;
